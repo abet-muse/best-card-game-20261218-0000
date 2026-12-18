@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TRAITOR ACE — play your ace, it wakes up his</title>
+<title>THE LIE GROWS LEGS — bluff, and it makes the front page</title>
 <link rel="stylesheet" href="src/style.css">
 </head>
 <body>
@@ -13,71 +13,62 @@
   <div id="world">
     <header>
       <div id="title-block">
-        <h1>TRAITOR ACE</h1>
-        <p id="tagline">PLAY YOUR ACE. IT WAKES UP HIS.</p>
-        <p id="counts">4 ACES · 3 HEARTS · 0 LOYALTY · FIRST TO 18 · WIN A TRICK +3</p>
+        <h1>THE LIE<br>GROWS LEGS</h1>
+        <p id="tagline">BLUFF. IT MAKES THE FRONT PAGE.</p>
+        <p id="counts">32 CARDS · LIE +3 · CAUGHT = HEADLINE BITES · FIRST TO 21</p>
+      </div>
+      <div id="paper">
+        <div id="paper-mast">THE DAILY HOOT</div>
+        <div id="headline">LOCAL FOX<br>LIED AGAIN!</div>
+        <div id="paper-sub">HEADLINE TIER <b id="tier-n">2</b> · CAUGHT LIE LOSES <b id="bite-n">4</b></div>
+        <div id="legs" aria-hidden="true"></div>
       </div>
       <div id="score-plaque">
-        <div id="score">YOU <b id="score-you">9</b> — <i id="score-hoot">12</i> HOOT</div>
-        <div id="score-sub">FIRST TO 18 · TRICK <span id="trick-n">1</span> · DECK <span id="deck-n">·</span></div>
+        <div id="score">YOU <b id="score-you">11</b> — <i id="score-hoot">9</i> HOOT</div>
+        <div id="score-sub">FIRST TO 21 · TRICK <span id="trick-n">6</span></div>
       </div>
     </header>
-
     <main>
       <aside id="left-panel" class="panel">
         <h3>HOOT'S HAND</h3>
         <div id="hoot-hand"></div>
-        <h3>LOYALTY LEDGER</h3>
+        <h3>LIE LEDGER</h3>
         <div id="ledger"></div>
         <h3>TABLE TALK</h3>
         <div id="log"></div>
       </aside>
-
       <section id="table">
-        <div id="banner">Hoot leads LEAF 6. Reveal the ace?</div>
+        <div id="banner">Hoot claims STAR 8. Believe him?</div>
         <div id="slots">
-          <div class="slot"><div id="lead-slot"></div><small id="lead-label">HOOT LEADS</small></div>
-          <div id="defect-arrow" aria-hidden="true">➜<span>NEXT TRICK:<br>YOUR ACE IS<br>IN HIS HAND ♥♥</span></div>
-          <div class="slot"><div id="resp-slot"></div><small>RESPONSE</small></div>
+          <div class="slot"><div id="lead-slot"></div><small id="lead-label">HOOT CLAIMS 8!</small></div>
+          <div id="verdict" aria-hidden="true"></div>
+          <div class="slot"><div id="resp-slot"></div><small>YOUR CARD</small></div>
         </div>
-        <div id="hint">Counter ring STAR&gt;FLAME&gt;LEAF&gt;MOON&gt;STAR (+3) · keys 1–5 play · F crown a fake · M mute · R restart</div>
+        <div id="actions"></div>
+        <div id="hint">Keys 1–5 pick card · B believe · C call the lie · L lie +3 · T tell truth · M mute · R restart</div>
       </section>
-
       <aside id="right-panel" class="panel">
-        <h3>EVERY ACE DEFECTS</h3>
+        <h3>LIES NEVER DIE</h3>
         <div id="ladder">
-          <div class="rung loyal"><span class="mini-ace gold">8★</span><b>♥♥♥ LOYAL</b><small>wins for you</small></div>
-          <div class="rung waver"><span class="mini-ace purple">8★</span><b>♥♥ WAVERING</b><small>wakes up HIS, −1</small></div>
-          <div class="rung traitor"><span class="mini-ace red">8★</span><b>♥ TRAITOR</b><small>3rd play: IT FLIPS!</small></div>
+          <div class="rung t1"><b>TIER 1 · SMALL PRINT</b><small>caught lie: −2</small></div>
+          <div class="rung t2"><b>TIER 2 · FRONT PAGE</b><small>caught lie: −4, legs!</small></div>
+          <div class="rung t3"><b>TIER 3 · EXTRA! EXTRA!</b><small>caught lie: −7, it stomps</small></div>
         </div>
-        <div class="option"><b>REVEAL ACE</b> — win +3 now, but it defects to his hand.</div>
-        <div class="option green"><b>SHEATHE ACE</b> — bury it face-down, safe +2. He gets nothing.</div>
-        <div class="option green"><b>FAKE ACE</b> (<span id="crowns-n">1</span> crown) — crown a 6/7; win and he recruits a secret 2. If he holds that suit's real ace, he exposes you: −2.</div>
+        <div class="option"><b>LIE +3</b> — claim 3 more than your card. Win the trick if believed.</div>
+        <div class="option green"><b>BUT IT GROWS</b> — every lie that survives raises the headline tier.</div>
+        <div class="option red"><b>CAUGHT?</b> — the headline grows legs and stomps you for the tier.</div>
       </aside>
     </main>
-
     <div id="hand" aria-label="Your hand"></div>
-
-    <footer>
-      <button id="crown-btn" class="alt">CROWN A FAKE (F)</button>
-      <button id="restart-btn" class="alt">RESTART (R)</button>
-      <button id="mute-btn" class="alt">SOUND ON</button>
-      <span id="foot-note">Sheathe the ♥ ace. Always.</span>
-    </footer>
-
-    <div id="stamp" hidden>TRAITOR!<small>HIS TRICK · +3 HOOT</small></div>
-    <div id="speech" hidden>“I WORK FOR HIM NOW.”</div>
-
-    <div id="end-plaque" hidden>
-      <img id="end-img" src="assets/win.webp" alt="">
-      <div id="end-card">
-        <div id="end-title">VICTORY!</div>
-        <div id="end-stats"></div>
-        <button id="again-btn">REVEAL AGAIN</button>
+    <div id="overlay" class="hidden">
+      <div id="overlay-card">
+        <h2 id="overlay-title">EXTRA! YOU WIN</h2>
+        <p id="overlay-sub"></p>
+        <button id="again">PLAY AGAIN</button>
       </div>
     </div>
   </div>
 </div>
-<script type="module" src="src/main.js"></script>
+<script src="src/main.js"></script>
 </body>
 </html>

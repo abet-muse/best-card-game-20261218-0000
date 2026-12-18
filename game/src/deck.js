@@ -1,13 +1,18 @@
-// deck.js — the 32-card tavern deck: four suits, values 1–8, one counter ring.
-// Suits read by shape + colour at thumbnail size, never by text alone:
-// gold star, cyan moon, green leaf, red flame.
+// deck.js — THE THIRD BEAK deck: 32 cards, four suits, values 1–8.
+// Every card is a creature on the branch, by value tier:
+//   1–3 CICADA (small, edible) · 4–6 MANTIS (hunter) · 7–8 ORIOLE (the beak)
+// The tier is the rule: a bigger number eats the exposed winner, and the
+// creature grows with the number, so the food chain reads at 320px.
 export const SUITS = {
-  star:  { glyph: "★", name: "STAR",  beats: "flame" },
-  flame: { glyph: "❋", name: "FLAME", beats: "leaf" },
-  leaf:  { glyph: "✿", name: "LEAF",  beats: "moon" },
-  moon:  { glyph: "☾", name: "MOON",  beats: "star" },
+  star:  { glyph: "★", name: "STAR" },
+  flame: { glyph: "❋", name: "FLAME" },
+  leaf:  { glyph: "✿", name: "LEAF" },
+  moon:  { glyph: "☾", name: "MOON" },
 };
-export const COUNTER_BONUS = 4; // a countering suit fights four points heavier
+
+export function tierOf(value) {
+  return value <= 3 ? "CICADA" : value <= 6 ? "MANTIS" : "ORIOLE";
+}
 
 // Deterministic shuffle so screenshot scenes and replays agree byte for byte.
 export function seededRandom(seed) {
@@ -27,12 +32,6 @@ export function buildDeck(seed) {
   return cards;
 }
 
-// Effective fighting weight of `card` against the champion it challenges.
-export function effectiveValue(card, champion) {
-  const counter = champion && SUITS[card.suit].beats === champion.suit;
-  return card.value + (counter ? COUNTER_BONUS : 0);
-}
-
 export function cardLabel(card) {
-  return `${SUITS[card.suit].name} ${card.value}`;
+  return `${tierOf(card.value)} ${card.value}`;
 }

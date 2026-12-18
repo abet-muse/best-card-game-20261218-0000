@@ -58,4 +58,10 @@ export const sfx = {
                 tone("square", 500, 420, 0.12, 0.06, 0.95);
                 tone("square", 500, 420, 0.12, 0.06, 1.15); },        // smug hoots
   click: () => tone("sine", 700, 500, 0.08, 0.07),
+  // beak snap: pitch drops as the chain (and the shadow) grows
+  snap: (tier) => { tone("square", [1400, 1100, 850, 620][tier], 300, 0.09, 0.16);
+                    noise(0.05, 0.2, "highpass", 2400, 3600); },
+  // banking the pot: coins into the enamel plaque, safe at last
+  bank: () => [1568, 2093, 2637].forEach(
+    (f, i) => tone("sine", f, f, 0.32, 0.09, i * 0.08)),
 };

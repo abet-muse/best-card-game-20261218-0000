@@ -89,7 +89,7 @@ html, body { height: 100%; background: #14101f; overflow: hidden;
 #banner { position: absolute; top: 166px; left: 0; right: 0; z-index: 44; text-align: center;
   font-size: 38px; font-weight: 900; letter-spacing: 2px; color: #fff3cf;
   text-shadow: 0 3px 0 #7a3c08, 0 8px 26px rgba(0,0,0,.9); pointer-events: none; }
-body[data-scene="cover"] #table-cards, body[data-scene="cover"] #owl-hand,
+body[data-scene="cover"] #owl-hand,
 body[data-scene="win"] #table-cards, body[data-scene="win"] #owl-hand,
 body[data-scene="lose"] #table-cards, body[data-scene="lose"] #owl-hand { display: none; }
 body[data-scene="cover"] #counter-ring, body[data-scene="win"] #counter-ring,
@@ -109,7 +109,7 @@ button:hover { filter: brightness(1.18); }
 #start-btn { left: 50%; bottom: 216px; transform: translateX(-50%); }
 #again-btn { left: 50%; bottom: 64px; transform: translateX(-50%); }
 #mute-btn { top: 16px; right: 18px; font-size: 20px; padding: 8px 14px; }
-#hint { position: absolute; bottom: 14px; left: 16px; width: 292px; z-index: 6;
+#hint { position: absolute; bottom: 14px; left: 16px; width: 262px; z-index: 6;
   text-align: left; font-size: 16px; font-style: italic; color: #f5e3b0;
   text-shadow: 0 2px 6px #000; pointer-events: none; }
 body[data-scene="win"] #game-title, body[data-scene="lose"] #game-title { font-size: 76px; }
@@ -170,3 +170,43 @@ body[data-scene="win"] #again-btn, body[data-scene="lose"] #again-btn { bottom: 
   font-size: 30px; font-weight: 900; white-space: nowrap; color: #fff3cf;
   background: rgba(28,16,48,.88); border: 2px solid #ffd76a; border-radius: 999px;
   padding: 2px 16px; pointer-events: none; }
+
+/* ---- THE THIRD BEAK: exposed chain, growing shadow, bank/stay ---- */
+#beak-shadow { position: absolute; z-index: 4; pointer-events: none;
+  transition: width .6s ease, left .6s ease, top .6s ease, opacity .6s ease;
+  filter: drop-shadow(0 0 3px rgba(255,215,106,.9)) drop-shadow(0 18px 24px rgba(0,0,0,.8)); }
+#beak-shadow svg { width: 100%; height: auto; display: block; }
+.card .suit-pip { position: absolute; top: 8px; right: 12px; font-size: 24px;
+  color: inherit; opacity: .8; }
+.card.eaten { filter: saturate(.3) brightness(.66); }
+.card.exposed { box-shadow: 0 14px 30px rgba(20,8,0,.65),
+  0 0 34px rgba(255,90,60,.85), inset 0 0 0 4px rgba(255,120,80,.45);
+  border-color: #ff7a4d; }
+.exposed-tag { position: absolute; bottom: -40px; left: 50%;
+  transform: translateX(-50%); white-space: nowrap; font-size: 19px;
+  font-weight: 900; letter-spacing: 1px; color: #fff3cf;
+  background: linear-gradient(160deg, #a4231a, #6e130d);
+  border: 2px solid #ffd76a; border-radius: 999px; padding: 3px 14px;
+  pointer-events: none; box-shadow: 0 8px 20px rgba(0,0,0,.6); }
+#pot-meter { position: absolute; left: 16px; bottom: 272px; z-index: 7;
+  padding: 9px 18px; background: rgba(28,16,48,.88);
+  border: 2px solid #ffd76a; border-radius: 999px; font-size: 23px;
+  font-weight: 900; letter-spacing: 1px; color: #ffd76a;
+  box-shadow: 0 8px 20px rgba(0,0,0,.6); white-space: nowrap; }
+#chain-log { position: absolute; left: 16px; bottom: 196px; z-index: 6;
+  font-size: 16px; font-style: italic; color: #f5e3b0; line-height: 1.45;
+  text-shadow: 0 2px 6px #000; pointer-events: none; max-width: 430px; }
+#bank-btn { left: 50%; bottom: 198px; transform: translateX(-108%);
+  background: linear-gradient(165deg, #14655e, #0a3d3a); }
+#stay-btn { left: 50%; bottom: 198px; transform: translateX(8%);
+  background: linear-gradient(165deg, #a4231a, #6e130d); }
+#pass-btn { left: 50%; bottom: 198px; transform: translateX(-50%);
+  background: linear-gradient(165deg, #4b2a7a, #2c174e); font-size: 23px; }
+
+body[data-scene="win"] #pot-meter, body[data-scene="lose"] #pot-meter,
+body[data-scene="win"] #chain-log, body[data-scene="lose"] #chain-log,
+body[data-scene="win"] #beak-shadow, body[data-scene="lose"] #beak-shadow {
+  display: none; }
+.pips { grid-template-columns: repeat(7, 11px); }
+#intent { top: auto; bottom: 332px; left: 16px; font-size: 19px; }
+#banner { top: 172px; font-size: 34px; }

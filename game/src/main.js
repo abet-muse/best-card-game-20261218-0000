@@ -1,14 +1,16 @@
-// main.js — SLAM LANTERN state machine:
-// idle → windup → slam → reaction(tier) → settle → idle / win / lose.
-// One deterministic renderAt(t) drives every slam pose (no CSS animation
-// chains), so any frame — including the t=814ms freeze — can be held exact:
-// second card flipped to 45°, glasses just leaving the owl's face,
-// cause still visibly becoming effect.
-import { buildDeck, SUITS, cardLabel } from "./deck.js";
-import { resolveSlamChain, resolveDuel, comedyTier, SHAKE_PX, REACTION_MS } from "./slam-physics.js";
-import { chooseOwlDuelCard, telegraphedSuit, owlTaunt } from "./opponent-ai.js";
-import { cardElement, renderPlayerHand, renderOwlHand, renderTableCards,
-         renderLife, renderIntent, showBanner, showCombo, hideCombo } from "./table-ui.js";
+// main.js — THE THIRD BEAK state machine:
+// lead → decide(bank | stay exposed) → counter-eat / pass → decide …
+// The winner of every trick stays face-up on the branch, EXPOSED: the
+// opponent may counter-eat it with a bigger card and steal the whole
+// pot, growing the chain and the oriole shadow over the table. Banking
+// is the only safe move, and it is always one greedy link too early.
+import { buildDeck, cardLabel } from "./deck.js";
+import { potFor, canEat, comedyTier, WIN_SCORE, SHAKE_PX } from "./beak-chain.js";
+import { chooseOwlEat, chooseOwlLead, owlBanks, biggerBeakStirs, owlTaunt }
+  from "./opponent-ai.js";
+import { cardElement, chainSlot, renderPlayerHand, renderOwlHand, renderChain,
+         renderScore, renderIntent, renderLog, showBanner, showCombo, hideCombo }
+  from "./table-ui.js";
 import { sfx, unlockAudio, toggleMute } from "./juice.js";
 
 const $ = (id) => document.getElementById(id);
@@ -16,116 +18,74 @@ const params = new URLSearchParams(location.search);
 const SHOT = params.get("shot"); // cover | mid | win | lose (screenshot scenes)
 
 const state = {
-  scene: "title", foxLife: 12, owlLife: 10, busy: false,
-  deck: [], foxHand: [], owlHand: [], foxTable: [], owlTable: [], turn: 0,
+  scene: "title", phase: "decide", busy: false,
+  foxScore: 6, owlScore: 5, deck: [], foxHand: [], owlHand: [],
+  chain: [], log: [], turn: 0,
 };
+const top = () => state.chain[state.chain.length - 1] || null;
+const pot = () => potFor(state.chain.length);
 
-// Mid-game opening (first turn is already a decision, never a warm-up):
-// the owl has three face-up cards on the table and 10 life; you hold the
-// STAR 8 that flips two of them. The 8 across the table shudders, survives.
+// Mid-game opening (first move is already the whole dilemma): Hoot led a
+// CICADA 3, your MANTIS 5 ate it, pot 3, chain ×2, shadow growing.
+// BANK +3 now — or STAY EXPOSED and dare his bigger beak?
 function newGame(seed = 20261218) {
   state.deck = buildDeck(seed);
-  state.foxLife = 12; state.owlLife = 10; state.turn = 0; state.busy = false;
-  state.owlTable = [{ suit: "moon", value: 3 }, { suit: "leaf", value: 4 },
-                    { suit: "flame", value: 2 }, { suit: "flame", value: 8 }];
-  state.foxTable = [{ suit: "moon", value: 5 }];
+  state.foxScore = 6; state.owlScore = 5; state.turn = 0; state.busy = false;
+  state.chain = [{ card: { suit: "leaf", value: 3 }, by: "owl" },
+                 { card: { suit: "star", value: 5 }, by: "fox" }];
   state.foxHand = [{ suit: "star", value: 8 }, { suit: "moon", value: 6 },
-                   { suit: "leaf", value: 5 }, { suit: "flame", value: 7 },
-                   { suit: "star", value: 3 }];
-  state.owlHand = state.deck.splice(0, 5);
+                   { suit: "leaf", value: 4 }, { suit: "flame", value: 2 },
+                   { suit: "flame", value: 7 }];
+  state.owlHand = [{ suit: "moon", value: 7 }, { suit: "leaf", value: 6 },
+                   { suit: "star", value: 4 }, { suit: "flame", value: 3 },
+                   { suit: "moon", value: 2 }];
+  const used = [...state.chain.map((l) => l.card), ...state.foxHand, ...state.owlHand];
   state.deck = state.deck.filter((c) =>
-    ![...state.owlTable, ...state.foxTable, ...state.foxHand]
-      .some((u) => u.suit === c.suit && u.value === c.value));
+    !used.some((u) => u.suit === c.suit && u.value === c.value));
+  state.log = ["Hoot led CICADA 3 — bait?",
+               "Dengdeng ate it: MANTIS 5 · POT 3"];
+  state.phase = "decide";
 }
 
 function setBackdrop(name) { $("backdrop").src = `assets/${name}.webp`; }
-
-// Light the two ring nodes in play (attacker suit + the suit it counters)
-// so the +4 is verifiable in-frame, not inferred from the outline.
-function highlightCounter(attackerSuit) {
-  const beaten = SUITS[attackerSuit]?.beats;
-  document.querySelectorAll("#counter-ring .ring-node").forEach((n) =>
-    n.classList.toggle("active",
-      n.dataset.suit === attackerSuit || n.dataset.suit === beaten));
-}
+function log(line) { state.log.push(line); renderLog(state.log); }
 
 function renderAll(focused = -1) {
-  $("table-cards").innerHTML = "";
-  renderTableCards(state.foxTable, "fox");
-  renderTableCards(state.owlTable, "owl");
-  renderPlayerHand(state.foxHand, (i) => slamFromHand(i), focused);
+  renderChain(state.chain);
+  renderPlayerHand(state.foxHand, (i) => playFromHand(i), focused);
   renderOwlHand(state.owlHand.length);
-  renderLife(state.foxLife, state.owlLife);
-  renderIntent(state.scene === "play"
-    ? telegraphedSuit(state.owlHand, state.foxTable, state.owlLife) : null);
+  renderScore(state.foxScore, state.owlScore);
+  renderLog(state.log);
+  const t = top();
+  if (state.scene !== "play" || !t) renderIntent(null);
+  else if (t.by === "fox")
+    renderIntent(biggerBeakStirs(state.owlHand, t.card)
+      ? "⚠ a bigger beak stirs in Hoot's hand…"
+      : "the branch is quiet — no bigger beak");
+  else renderIntent(`counter-eat his ${cardLabel(t.card)} — or let him bank`);
+  // decision buttons follow the phase exactly
+  const decide = state.scene === "play" && state.phase === "decide" && !state.busy;
+  $("bank-btn").hidden = !decide;
+  $("stay-btn").hidden = !decide;
+  if (decide) $("bank-btn").textContent = `BANK +${pot()}`;
+  $("pass-btn").hidden =
+    !(state.scene === "play" && state.phase === "respond" && !state.busy);
+  if (!$("pass-btn").hidden)
+    $("pass-btn").textContent = `LET HIM BANK +${pot() + 1}`;
 }
 
-/* ---------- deterministic slam timeline ---------- */
-const easeOut = (p) => 1 - Math.pow(1 - p, 3);
-const easeIn = (p) => p * p * p;
-const easeInOut = (p) => p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
-const clamp01 = (p) => Math.max(0, Math.min(1, p));
-
-// anim: {cardEl, fromX, fromY, flipEls:[{el,x,y,dir}], tier, byFox}
-function renderAt(t, anim) {
-  const { cardEl, flipEls, tier } = anim;
-  // windup 0–120ms, flight 120–340ms, impact at 340ms
-  if (t < 120) {
-    const p = easeOut(t / 120);
-    cardEl.style.transform =
-      `translateY(${-52 - 34 * p}px) rotate(${-9 * p}deg) scale(${1.14 + 0.08 * p})`;
-  } else if (t < 340) {
-    const p = (t - 120) / 220;
-    const x = anim.fromX + (anim.slamX - anim.fromX) * easeInOut(p);
-    const y = anim.fromY + (anim.slamY - anim.fromY) * easeIn(p)
-      - Math.sin(p * Math.PI) * 120;
-    cardEl.style.left = `${x}px`; cardEl.style.top = `${y}px`;
-    cardEl.style.transform =
-      `rotate(${-9 + 5 * p}deg) scale(${1.22 + 0.2 * easeOut(p)})`;
-  } else {
-    const squash = 1 - 0.13 * Math.sin(clamp01((t - 340) / 260) * Math.PI);
-    cardEl.style.left = `${anim.slamX}px`; cardEl.style.top = `${anim.slamY}px`;
-    cardEl.style.transform = `rotate(-4deg) scale(1.42, ${1.42 * squash})`;
-  }
-  // shockwave ring + screen shake from the impact frame
-  const wave = $("shockwave");
-  if (t >= 340 && t < 1030) {
-    const p = easeOut((t - 340) / 600), r = 52 + 356 * p;
-    wave.style.opacity = String(Math.pow(1 - p, 1.6));
-    wave.style.width = `${r * 2}px`; wave.style.height = `${r * 2 * 0.62}px`;
-    wave.style.left = `${anim.slamX + 59 - r}px`;
-    wave.style.top = `${anim.slamY + 83 - r * 0.62}px`;
-  } else wave.style.opacity = "0";
-  if (t >= 340 && t < 340 + 200 + tier * 40) {
-    const amp = SHAKE_PX[tier] * (1 - (t - 340) / (200 + tier * 40));
-    $("world").style.transform =
-      `translate(${Math.sin(t * 0.9) * amp}px, ${Math.cos(t * 1.1) * amp * 0.7}px)` +
-      ` rotate(${Math.sin(t * 0.7) * amp * 0.045}deg)`;
-  } else $("world").style.transform = "";
-  // flips stagger 160ms apart, each a 640ms parabolic rotateY flight;
-  // at t=814 the second card sits at exactly rotateY 45°.
-  flipEls.forEach((f, i) => {
-    const start = 400 + i * 160, p = clamp01((t - start) / 640);
-    if (p <= 0) return;
-    const e = easeInOut(p);
-    const x = f.x + f.dir * 190 * e;
-    const y = f.y - Math.sin(p * Math.PI) * 104 - 60 * e;
-    f.el.style.left = `${x}px`; f.el.style.top = `${y}px`;
-    f.el.style.transform =
-      `rotate(${f.dir * 200 * e}deg) rotateY(${180 * e}deg) scale(${0.94 + 0.1 * Math.sin(p * Math.PI)})`;
-    if (p > 0.55) f.el.classList.add("flipped");
-    if (!f.dmgShown && t > start + 90) {
-      f.dmgShown = true;
-      const d = document.createElement("div");
-      d.className = "dmg"; d.textContent = "−1"; f.el.appendChild(d);
-      // domino order badge: 1→2→3, the chain reads left-to-right
-      const b = document.createElement("div");
-      b.className = "chain-badge"; b.textContent = String(i + 1);
-      f.el.appendChild(b);
-    }
-  });
+function drawUp() {
+  if (state.deck.length < 4)
+    state.deck = buildDeck(20261218 + state.turn * 7919).filter((c) =>
+      ![...state.foxHand, ...state.owlHand, ...state.chain.map((l) => l.card)]
+        .some((u) => u.suit === c.suit && u.value === c.value));
+  while (state.foxHand.length < 5 && state.deck.length)
+    state.foxHand.push(state.deck.pop());
+  while (state.owlHand.length < 5 && state.deck.length)
+    state.owlHand.push(state.deck.pop());
 }
 
+/* ---------- juice: feathers, flying props, shake ---------- */
 function burstFeathers(count, x, y) {
   for (let i = 0; i < count; i++) {
     const el = document.createElement("div");
@@ -140,18 +100,15 @@ function burstFeathers(count, x, y) {
     ], { duration: 1150, easing: "cubic-bezier(.2,.7,.3,1)" }).onfinish = () => el.remove();
   }
 }
-// The comedy props are real objects now: brass glasses and the bow tie
-// leave the victim's face on a tier-2+ chain, arc across the table, land
-// with a ding — then fly back and re-seat themselves before the next
-// hand (the second gag). SVG, not emoji, so they read at 320px.
+// The comedy props are real objects: on a chain-3+ counter-eat the
+// victim's brass glasses and bow tie leave their face, arc, land with a
+// ding — then fly back and re-seat themselves. The shadow did it.
 const PROP_SVG = {
   glasses: '<svg viewBox="0 0 120 44"><circle cx="30" cy="24" r="17" fill="none" stroke="#e8b64c" stroke-width="5"/><circle cx="90" cy="24" r="17" fill="none" stroke="#e8b64c" stroke-width="5"/><path d="M47 20 Q60 10 73 20 M13 18 L2 8 M107 18 L118 8" stroke="#e8b64c" stroke-width="5" fill="none"/></svg>',
   bowtie: '<svg viewBox="0 0 110 56"><polygon points="55,28 6,6 6,50" fill="#a4231a" stroke="#ffd76a" stroke-width="3"/><polygon points="55,28 104,6 104,50" fill="#a4231a" stroke="#ffd76a" stroke-width="3"/><circle cx="55" cy="28" r="10" fill="#6e130d" stroke="#ffd76a" stroke-width="3"/></svg>',
 };
-function launchProps(byFox, tier) {
-  if (tier < 2) return;
-  const faceX = byFox ? 1035 : 215, faceY = 292;
-  const dir = byFox ? 1 : -1;
+function launchProps(byFox) {
+  const faceX = byFox ? 1035 : 215, faceY = 292, dir = byFox ? 1 : -1;
   [["glasses", 118, -150, -190, 540], ["bowtie", 96, -110, 120, -720]]
     .forEach(([kind, w, dx, dy, spin], i) => {
       const el = document.createElement("div");
@@ -166,7 +123,6 @@ function launchProps(byFox, tier) {
       ], { duration: 780, delay: i * 90, easing: "cubic-bezier(.25,.6,.4,1)", fill: "forwards" });
       out.onfinish = () => {
         if (kind === "glasses") sfx.glassesDing();
-        // props sheepishly fly home before the next slam
         el.animate([
           { transform: `translate(${dir * dx}px, ${dy + 230}px) rotate(${spin}deg)` },
           { transform: "translate(0,0) rotate(0deg)" },
@@ -175,8 +131,6 @@ function launchProps(byFox, tier) {
       };
     });
 }
-// Frozen mid-flight pose for the screenshot scene: glasses just leaving
-// the face, bow tie already spinning away — cause becoming effect.
 function freezeProps() {
   [["glasses", 118, 952, 196, -38], ["bowtie", 96, 1136, 228, 64]]
     .forEach(([kind, w, x, y, rot]) => {
@@ -187,227 +141,208 @@ function freezeProps() {
       $("world").appendChild(el);
     });
 }
-function burstSparks(x, y) {
-  for (let i = 0; i < 14; i++) {
-    const el = document.createElement("div");
-    el.className = "spark"; el.textContent = "★";
-    el.style.left = `${x}px`; el.style.top = `${y}px`;
-    $("world").appendChild(el);
-    const ang = (i / 14) * Math.PI * 2, dist = 150 + (i % 4) * 70;
-    el.animate([
-      { transform: "translate(0,0) scale(1.4)", opacity: 1 },
-      { transform: `translate(${Math.cos(ang) * dist}px, ${Math.sin(ang) * dist * 0.62}px)` +
-                   " rotate(240deg) scale(.4)", opacity: 0 },
-    ], { duration: 620, easing: "ease-out" }).onfinish = () => el.remove();
-  }
-}
-
-function settle(card, byFox, chain) {
-  hideCombo(); showBanner("");
-  // Knockout drop: a 3-card domino chain bowls the victim over and
-  // their strongest hand card hits the floor, out of the game.
-  if (chain.knockout) {
-    const victimHand = byFox ? state.owlHand : state.foxHand;
-    if (victimHand.length) {
-      const strongest = victimHand.reduce((a, c) => c.value > a.value ? c : a);
-      victimHand.splice(victimHand.indexOf(strongest), 1);
-      showBanner(byFox
-        ? `KNOCKOUT! Hoot drops ${cardLabel(strongest)}!`
-        : `KNOCKOUT! Dengdeng drops ${cardLabel(strongest)}!`);
-    }
-  }
-  if (byFox) {
-    state.owlLife -= chain.damage;
-    state.owlTable = chain.survivors;
-    state.foxTable.push(card);
-    if (state.foxHand.length < 5 && state.deck.length)
-      state.foxHand.push(state.deck.pop());
-  } else {
-    state.foxLife -= chain.damage;
-    state.foxTable = chain.survivors;
-    state.owlTable.push(card);
-    if (state.owlHand.length < 5 && state.deck.length)
-      state.owlHand.push(state.deck.pop());
-  }
-  // table never grows past four face-up cards per side
-  state.foxTable = state.foxTable.slice(-4);
-  state.owlTable = state.owlTable.slice(-4);
-}
-
-/* ---------- DOUBLE SLAM: both cards fly, collide, one is smashed ---------- */
-// Deterministic duel timeline: both cards wind up face-down-ish, launch
-// at t=120 from opposite corners, collide head-on at t=340 (VS burst,
-// shake, sparks), the lighter card spins off toward its owner while the
-// winner's shockwave domino-flips the loser's weaker table cards.
-function performDuel(foxCard, owlCard, done) {
-  const duel = resolveDuel(foxCard, owlCard);
-  const foxWins = duel.winner === "fox";
-  const winnerCard = foxWins ? foxCard : owlCard;
-  const loserTable = foxWins ? state.owlTable : state.foxTable;
-  const chain = duel.winner === "tie"
-    ? { flipped: [], survivors: loserTable, damage: 0, knockout: false }
-    : resolveSlamChain(winnerCard, loserTable);
-  const lifeAfter = (foxWins ? state.owlLife : state.foxLife) - chain.damage;
-  const tier = comedyTier(chain.flipped.length, lifeAfter <= 0);
-  highlightCounter(winnerCard.suit);
-  const foxEl = cardElement(foxCard); foxEl.classList.add("duel-card");
-  const owlEl = cardElement(owlCard); owlEl.classList.add("duel-card");
-  $("world").append(foxEl, owlEl);
-  const vs = document.createElement("div");
-  vs.className = "vs-burst"; vs.textContent = "VS!";
-  vs.style.left = "565px"; vs.style.top = "300px"; vs.style.opacity = "0";
-  $("world").appendChild(vs);
-  const side = foxWins ? "owl" : "fox";
-  const flipEls = chain.flipped.map((c) => {
-    const idx = loserTable.indexOf(c);
-    const el = document.querySelector(
-      `#table-cards .card[data-side="${side}"][data-index="${idx}"]`);
-    return { el, x: parseFloat(el.style.left), y: parseFloat(el.style.top),
-             dir: foxWins ? 1 : -1, dmgShown: false };
-  });
-  const anim = { cardEl: foxWins ? foxEl : owlEl, flipEls, tier,
-                 fromX: 581, fromY: 560, slamX: foxWins ? 452 : 640, slamY: 318 };
-  sfx.whoosh();
-  const t0 = performance.now();
-  let impacted = false;
+function shake(tier) {
+  const amp = SHAKE_PX[tier], t0 = performance.now();
   (function frame(now) {
-    const t = now - t0;
-    // both cards converge on the collision point (640, 400)
-    const p = clamp01((t - 120) / 220), e = easeIn(p);
-    const fx = 420 + (452 - 420) * e, fy = 560 + (318 - 560) * e
-      - Math.sin(p * Math.PI) * 90;
-    const ox = 980 + (640 - 980) * e, oy = 150 + (318 - 150) * e
-      - Math.sin(p * Math.PI) * 60;
-    if (t < 340) {
-      foxEl.style.left = `${fx}px`; foxEl.style.top = `${fy}px`;
-      foxEl.style.transform = `rotate(${-14 + 6 * p}deg) scale(${1.15 + 0.35 * p})`;
-      owlEl.style.left = `${ox}px`; owlEl.style.top = `${oy}px`;
-      owlEl.style.transform = `rotate(${14 - 6 * p}deg) scale(${1.15 + 0.35 * p})`;
-    } else {
-      // winner holds the centre, loser is smashed back toward its owner
-      const q = clamp01((t - 340) / 620), qe = easeOut(q);
-      const winEl = foxWins ? foxEl : owlEl, loseEl = foxWins ? owlEl : foxEl;
-      winEl.style.left = `${foxWins ? 452 : 640}px`;
-      winEl.style.top = "318px";
-      winEl.style.transform =
-        `rotate(${foxWins ? -8 : 8}deg) scale(1.5, ${1.5 * (1 - 0.1 * Math.sin(clamp01((t - 340) / 260) * Math.PI))})`;
-      const lx = (foxWins ? 640 : 452) + (foxWins ? 330 : -330) * qe;
-      const ly = 318 - Math.sin(q * Math.PI) * 150 + 190 * qe;
-      loseEl.style.left = `${lx}px`; loseEl.style.top = `${ly}px`;
-      loseEl.style.transform =
-        `rotate(${(foxWins ? 1 : -1) * (8 + 300 * qe)}deg) scale(${1.5 - 0.55 * qe})`;
-      loseEl.style.opacity = String(1 - 0.45 * qe);
-      vs.style.opacity = String(clamp01((t - 340) / 90) * (1 - clamp01((t - 1050) / 400)));
-      vs.style.transform = `rotate(-8deg) scale(${0.6 + 0.55 * easeOut(clamp01((t - 340) / 220))})`;
-      // winner shockwave + domino flips reuse the slam renderer poses
-      renderAt(Math.max(340, t), anim);
-      winEl.style.left = `${foxWins ? 452 : 640}px`; // renderAt moved it; hold centre
-      winEl.style.top = "318px";
-    }
-    if (!impacted && t >= 340) {
-      impacted = true;
-      sfx.slam(Math.max(tier, 2)); burstSparks(640, 400);
-      chain.flipped.forEach((_, i) => setTimeout(() => sfx.flip(i), 60 + i * 160));
-      if (tier >= 1) setTimeout(() => sfx.startle(), 420);
-      if (tier >= 2) setTimeout(() => {
-        sfx.featherBurst(); sfx.glassesWhistle(); sfx.bowtieFlutter();
-        burstFeathers(tier === 3 ? 22 : 15, foxWins ? 1080 : 210, 300);
-        launchProps(foxWins, tier);
-      }, 560);
-      if (tier === 3) setTimeout(() => { sfx.spiral(); sfx.seatThud(); }, 980);
-      setTimeout(() => {
-        if (duel.winner === "tie") showBanner("DEAD TIE — both cards bounce back!");
-        else {
-          showCombo(chain.damage, chain.flipped.length);
-          showBanner(foxWins ? owlTaunt(tier) : "Dengdeng reels!");
-        }
-      }, 950);
-    }
-    if (t < 1600 + REACTION_MS[tier] * 0.4) requestAnimationFrame(frame);
-    else { foxEl.remove(); owlEl.remove(); vs.remove(); done(duel, chain, tier); }
+    const p = (now - t0) / 260;
+    if (p >= 1) { $("world").style.transform = ""; return; }
+    const a = amp * (1 - p);
+    $("world").style.transform =
+      `translate(${Math.sin(now * 0.9) * a}px, ${Math.cos(now * 1.1) * a * 0.7}px)`;
+    requestAnimationFrame(frame);
   })(t0);
 }
 
-function slamFromHand(i) {
+/* ---------- the hunt ---------- */
+// A card flies to its chain slot and lands with a snap: the eat is a
+// physical fact before the state admits it.
+function flyToChain(card, byFox, done) {
+  const el = cardElement(card);
+  el.classList.add("duel-card");
+  const slot = chainSlot(state.chain.length, state.chain.length + 1);
+  const fromX = byFox ? 581 : 980, fromY = byFox ? 560 : 150;
+  el.style.left = `${fromX}px`; el.style.top = `${fromY}px`;
+  $("world").appendChild(el);
+  sfx.whoosh();
+  const anim = el.animate([
+    { transform: `rotate(${byFox ? -14 : 14}deg) scale(1.15)` },
+    { transform: `translate(${slot.x - fromX}px, ${slot.y - fromY - 90}px) rotate(0deg) scale(${slot.scale + 0.25})`, offset: 0.65 },
+    { transform: `translate(${slot.x - fromX}px, ${slot.y - fromY}px) rotate(${-7 + state.chain.length * 5}deg) scale(${slot.scale})` },
+  ], { duration: 520, easing: "cubic-bezier(.3,.7,.3,1)", fill: "forwards" });
+  anim.onfinish = () => { el.remove(); done(); };
+}
+
+function landCard(card, by) {
+  const prev = top();
+  state.chain.push({ card, by });
+  drawUp();
+  const tier = comedyTier(state.chain.length, false);
+  sfx.snap(tier);
+  if (prev) {
+    shake(tier);
+    showCombo(`CHAIN ×${state.chain.length} · POT ${pot()}`);
+    log(`${by === "fox" ? "Dengdeng" : "Hoot"} counter-ate ` +
+        `${cardLabel(prev.card)} with ${cardLabel(card)} · POT ${pot()}`);
+    showBanner(by === "fox"
+      ? `COUNTER-EATEN! ${owlTaunt(tier)}`
+      : "COUNTER-EATEN! The third beak strikes!");
+    if (state.chain.length >= 3) {
+      sfx.featherBurst(); sfx.glassesWhistle();
+      burstFeathers(15, by === "fox" ? 1080 : 210, 300);
+      launchProps(by === "fox");
+    } else if (state.chain.length === 2) sfx.startle();
+  } else {
+    log(`${by === "fox" ? "Dengdeng" : "Hoot"} led ${cardLabel(card)} · POT 1`);
+    showBanner(by === "fox" ? "Your card sits exposed…" : "Hoot's card sits exposed…");
+    hideCombo();
+  }
+  setTimeout(hideCombo, 1400);
+}
+
+function bank(by, bonus) {
+  const amount = pot() + bonus;
+  if (by === "fox") state.foxScore += amount; else state.owlScore += amount;
+  log(`${by === "fox" ? "Dengdeng" : "Hoot"} banked +${amount}` +
+      (bonus ? " (unchallenged)" : "") +
+      ` · ${state.foxScore}–${state.owlScore}`);
+  showBanner(by === "fox" ? `BANKED +${amount}!` : `Hoot banks +${amount}.`);
+  sfx.bank();
+  state.chain = [];
+  state.turn++;
+  if (state.foxScore >= WIN_SCORE) return endGame(true);
+  if (state.owlScore >= WIN_SCORE) return endGame(false);
+  // the player who did not bank leads the next hunt
+  if (by === "fox") setTimeout(owlLead, 950);
+  else { state.phase = "lead"; state.busy = false; renderAll(0); }
+}
+
+function decideFox(stay) {
+  if (state.busy || state.scene !== "play" || state.phase !== "decide") return;
+  unlockAudio(); sfx.click();
+  if (!stay) { state.busy = true; renderAll(); return bank("fox", 0); }
+  log(`Dengdeng stays exposed · POT ${pot()} at risk`);
+  showBanner("Staying exposed — dare the beak…");
+  state.busy = true; renderAll();
+  setTimeout(owlRespond, 950);
+}
+
+function owlRespond() {
+  const t = top();
+  const card = chooseOwlEat(state.owlHand, t.card);
+  if (!card) {
+    log("No bigger beak — the shadow passes");
+    return bank("fox", 1); // unchallenged: exposure bonus
+  }
+  state.owlHand.splice(state.owlHand.indexOf(card), 1);
+  renderAll();
+  flyToChain(card, false, () => {
+    landCard(card, "owl");
+    setTimeout(() => owlDecide(), 800);
+  });
+}
+
+function owlDecide() {
+  const t = top();
+  if (owlBanks(state.chain.length, t.card, state.owlScore, state.foxScore)) {
+    log(`Hoot takes the pot and runs · POT ${pot()}`);
+    return bank("owl", 0);
+  }
+  log(`Hoot stays exposed · POT ${pot()} at risk`);
+  showBanner("Hoot stays exposed — counter-eat him!");
+  state.phase = "respond"; state.busy = false;
+  renderAll(state.foxHand.findIndex((c) => canEat(c, t.card)));
+}
+
+function owlLead() {
+  if (state.scene !== "play") return;
+  state.busy = true; renderAll();
+  const card = chooseOwlLead(state.owlHand);
+  state.owlHand.splice(state.owlHand.indexOf(card), 1);
+  flyToChain(card, false, () => {
+    landCard(card, "owl");
+    setTimeout(() => owlDecide(), 800);
+  });
+}
+
+function playFromHand(i) {
   if (state.busy || state.scene !== "play") return;
+  const card = state.foxHand[i];
+  if (state.phase === "decide") {
+    showBanner("Bank it, or stay exposed? The shadow waits.");
+    return;
+  }
+  if (state.phase === "respond" && !canEat(card, top().card)) {
+    sfx.startle();
+    showBanner(`Too small — ${cardLabel(card)} can't eat ${cardLabel(top().card)}.`);
+    return;
+  }
   unlockAudio(); sfx.click();
   state.busy = true;
-  const [foxCard] = state.foxHand.splice(i, 1);
-  // Hoot committed blind at the same instant — suit telegraphed, value hidden
-  const owlCard = chooseOwlDuelCard(state.owlHand, state.foxTable, state.owlLife);
-  state.owlHand.splice(state.owlHand.indexOf(owlCard), 1);
+  state.foxHand.splice(i, 1);
   renderAll();
-  showBanner(`DOUBLE SLAM! ${cardLabel(foxCard)} vs ${cardLabel(owlCard)}!`);
-  performDuel(foxCard, owlCard, (duel, chain) => {
-    if (duel.winner === "tie") {
-      state.foxLife -= 1; state.owlLife -= 1;
-      state.foxTable = [...state.foxTable, foxCard].slice(-4);
-      state.owlTable = [...state.owlTable, owlCard].slice(-4);
-    } else if (duel.winner === "fox") {
-      settle(foxCard, true, chain); // owl's smashed card leaves the game
-    } else {
-      settle(owlCard, false, chain);
-    }
-    // both duelists redraw to five; the tavern deck never runs dry
-    if (state.deck.length < 4) state.deck = buildDeck(20261218 + state.turn * 7919);
-    while (state.foxHand.length < 5 && state.deck.length)
-      state.foxHand.push(state.deck.pop());
-    while (state.owlHand.length < 5 && state.deck.length)
-      state.owlHand.push(state.deck.pop());
+  flyToChain(card, true, () => {
+    landCard(card, "fox");
+    state.phase = "decide"; state.busy = false;
     renderAll();
-    state.busy = false; state.turn++;
-    if (state.owlLife <= 0 && state.foxLife > 0) endGame(true);
-    else if (state.foxLife <= 0) endGame(false);
-    else if (!state.foxHand.length || !state.owlHand.length)
-      endGame(state.foxLife >= state.owlLife);
   });
+}
+
+function passToOwl() {
+  if (state.busy || state.scene !== "play" || state.phase !== "respond") return;
+  unlockAudio(); sfx.click();
+  state.busy = true; renderAll();
+  log("Dengdeng lets the pot go");
+  bank("owl", 1);
 }
 
 /* ---------- scenes ---------- */
 function showTitle() {
   state.scene = "title"; document.body.dataset.scene = "cover";
   setBackdrop("cover");
-  $("game-title").textContent = "SLAM LANTERN";
+  $("game-title").textContent = "THE THIRD BEAK";
   $("tagline").textContent =
-    "DOUBLE SLAM! You both slam at once — counter wins the head-on crash.";
-  $("start-btn").hidden = false; $("again-btn").hidden = true;
+    "The winner stays exposed. A bigger beak is always watching.";
+  $("start-btn").hidden = SHOT === "cover";
+  $("again-btn").hidden = true;
   $("score-plaque").hidden = true;
-  renderAll(0); // STAR 8 hovered: the first decision, already telegraphed
-  if (SHOT === "cover") collisionStaging();
+  renderAll(0);
+  if (SHOT === "cover") coverStaging();
 }
 
-// Cover restage (v4): the two giant cards mid-collision are the frame's
-// event — fox STAR 8 from the left, Hoot FLAME 7 from the right, VS
-// burst at the impact point, weight tags proving the counter math.
-function collisionStaging() {
-  const foxEl = cardElement({ suit: "star", value: 8 });
-  const owlEl = cardElement({ suit: "flame", value: 7 });
-  foxEl.classList.add("duel-card"); owlEl.classList.add("duel-card");
-  foxEl.style.left = "408px"; foxEl.style.top = "286px";
-  foxEl.style.transform = "rotate(-9deg) scale(1.62)";
-  owlEl.style.left = "664px"; owlEl.style.top = "286px";
-  owlEl.style.transform = "rotate(9deg) scale(1.62)";
-  const foxTag = document.createElement("div");
-  foxTag.className = "weight-tag"; foxTag.textContent = "8+4=12";
-  foxEl.appendChild(foxTag);
-  const owlTag = document.createElement("div");
-  owlTag.className = "weight-tag"; owlTag.textContent = "7";
-  owlEl.appendChild(owlTag);
-  const vs = document.createElement("div");
-  vs.className = "vs-burst"; vs.textContent = "VS!";
-  vs.style.left = "565px"; vs.style.top = "318px";
-  vs.style.transform = "rotate(-8deg) scale(1.15)";
-  $("world").append(foxEl, owlEl, vs);
-  burstSparks(640, 400);
+// Cover freeze: the three-layer food chain mid-strike — CICADA 3 eaten by
+// MANTIS 5 on the branch, ORIOLE 7 diving in to counter-eat, the giant
+// shadow over all of it, POT 6 badge, BANK/STAY decision live, both
+// score plaques and your hand in frame. One frame, every proof.
+function coverStaging() {
+  renderChain(state.chain);
+  const diver = cardElement({ suit: "flame", value: 7 });
+  diver.classList.add("duel-card", "diver");
+  diver.style.left = "806px"; diver.style.top = "214px";
+  diver.style.transform = "rotate(24deg) scale(1.26)";
+  const tag = document.createElement("div");
+  tag.className = "weight-tag"; tag.textContent = "7 eats 5 · POT 6";
+  diver.appendChild(tag);
+  $("world").appendChild(diver);
+  // shadow at full third-beak size even though the chain is still ×2:
+  // the diver is already casting it
+  const shadow = $("beak-shadow");
+  shadow.style.opacity = "0.94";
+  shadow.style.width = "780px";
+  shadow.style.left = "310px"; shadow.style.top = "48px";
+  hideCombo();
+  $("bank-btn").hidden = false; $("bank-btn").textContent = "BANK +3";
+  $("stay-btn").hidden = false;
+  showBanner("");
 }
 function startPlay() {
   unlockAudio(); sfx.click();
   state.scene = "play"; document.body.dataset.scene = "mid";
   setBackdrop("table");
-  $("game-title").textContent = "SLAM LANTERN";
-  $("tagline").textContent = "Pick blind, slam together — counter his hidden suit!";
+  $("game-title").textContent = "THE THIRD BEAK";
+  $("tagline").textContent = "Bank the pot — or stay exposed and dare the shadow.";
   $("start-btn").hidden = true; $("again-btn").hidden = true;
   $("score-plaque").hidden = true;
+  showBanner("Your MANTIS 5 ate his CICADA 3. Bank +3, or stay?");
   renderAll(0);
 }
 function endGame(won) {
@@ -416,84 +351,56 @@ function endGame(won) {
   setBackdrop(won ? "win" : "lose");
   $("game-title").textContent = won ? "VICTORY!" : "DEFEATED";
   $("tagline").textContent = won
-    ? `Dengdeng ${Math.max(0, state.foxLife)} — 0 Prof. Hoot · glasses: lost, bow tie: on the table`
-    : `Dengdeng 0 — ${Math.max(0, state.owlLife)} Prof. Hoot · "Hoot. Rematch?"`;
+    ? `Dengdeng banked ${state.foxScore} — the third beak starves tonight.`
+    : `Hoot banked ${state.owlScore} — "The branch remembers, fox."`;
   $("again-btn").hidden = false; $("start-btn").hidden = true;
   const plaque = $("score-plaque");
   plaque.hidden = false;
-  plaque.textContent = won
-    ? `DENGDENG ${Math.max(0, state.foxLife)} — 0 PROF. HOOT`
-    : `DENGDENG 0 — ${Math.max(0, state.owlLife)} PROF. HOOT`;
+  plaque.textContent = `DENGDENG ${state.foxScore} — ${state.owlScore} PROF. HOOT`;
+  state.chain = [];
   renderAll(); renderIntent(null);
   if (won) { sfx.win(); setTimeout(() => sfx.chime(), 500); } else sfx.lose();
 }
 
 /* Screenshot scenes: deterministic poses of the real game. The mid scene
-   freezes the opening STAR 8 slam at t=814ms — second flip at 45°,
-   feathers out, COMBO not yet landed: cause becoming effect. */
+   freezes the counter-eat at chain ×3 — Hoot's ORIOLE 7 has just stolen
+   the pot, glasses leaving his face, your 8 lit as the answer. */
 function shotScene(name) {
   newGame();
   if (name === "cover") { showTitle(); return; }
-  if (name === "win") { state.foxLife = 7; state.owlLife = 0; endGame(true); return; }
-  if (name === "lose") { state.foxLife = 0; state.owlLife = 6; endGame(false); return; }
+  if (name === "win") { state.foxScore = 21; state.owlScore = 14; endGame(true); return; }
+  if (name === "lose") { state.foxScore = 13; state.owlScore = 21; endGame(false); return; }
   // mid
   state.scene = "play"; document.body.dataset.scene = "mid";
   setBackdrop("table");
-  $("game-title").textContent = "SLAM LANTERN";
-  $("tagline").textContent = "DOUBLE SLAM — STAR 8 counters FLAME 7 head-on!";
+  $("game-title").textContent = "THE THIRD BEAK";
+  $("tagline").textContent = "Counter-eaten! The third beak steals the pot.";
   $("start-btn").hidden = true;
-  const card = state.foxHand.shift();
-  renderAll(0);
-  const chain = resolveSlamChain(card, state.owlTable);
-  const cardEl = cardElement(card); cardEl.classList.add("duel-card");
-  // Hoot's smashed FLAME 7 spinning away from the collision point
-  const owlEl = cardElement({ suit: "flame", value: 7 });
-  owlEl.classList.add("duel-card");
-  owlEl.style.left = "872px"; owlEl.style.top = "196px";
-  owlEl.style.transform = "rotate(132deg) scale(1.02)";
-  owlEl.style.opacity = "0.78";
-  const vs = document.createElement("div");
-  vs.className = "vs-burst"; vs.textContent = "VS!";
-  vs.style.left = "548px"; vs.style.top = "282px";
-  vs.style.transform = "rotate(-8deg) scale(1.05)";
-  $("world").append(cardEl, owlEl, vs);
-  const flipEls = chain.flipped.map((c) => {
-    const idx = state.owlTable.indexOf(c);
-    const el = document.querySelector(
-      `#table-cards .card[data-side="owl"][data-index="${idx}"]`);
-    return { el, x: parseFloat(el.style.left), y: parseFloat(el.style.top),
-             dir: 1, dmgShown: false };
-  });
-  renderAt(814, { cardEl, flipEls, tier: 3, fromX: 581, fromY: 560,
-                  slamX: 420, slamY: 318 });
-  cardEl.style.transform = "rotate(-8deg) scale(1.5)";
+  state.chain.push({ card: { suit: "flame", value: 7 }, by: "owl" });
+  state.log = ["Hoot led CICADA 3 — bait?",
+               "Dengdeng ate it: MANTIS 5 · POT 3",
+               "Hoot counter-ate it: ORIOLE 7 · POT 6"];
+  state.phase = "respond";
+  renderAll(0); // STAR 8 hovered: the counter-counter-eat, already telegraphed
   freezeProps();
-  // per-source damage callouts: counter +4 on the slammed card,
-  // champion −2 on the surviving FLAME 8, −1 on each flipped card
-  highlightCounter(card.suit);
-  const counterTag = document.createElement("div");
-  counterTag.className = "dmg counter"; counterTag.textContent = "COUNTER +4";
-  cardEl.appendChild(counterTag);
-  const champEl = document.querySelector(
-    `#table-cards .card[data-side="owl"][data-index="${state.owlTable.length - 1}"]`);
-  const champTag = document.createElement("div");
-  champTag.className = "dmg"; champTag.textContent = "−2";
-  champEl.appendChild(champTag);
   burstFeathers(9, 1080, 300);
-  showCombo(chain.damage, chain.flipped.length);
-  const comboEl = $("combo-badge");
-  comboEl.style.left = "396px"; comboEl.style.top = "198px";
-  comboEl.style.fontSize = "27px";
-  showBanner("KNOCKOUT — Hoot drops a card!");
+  showCombo("CHAIN ×3 · POT 6");
+  showBanner("COUNTER-EATEN! The third beak strikes!");
 }
 
 $("start-btn").addEventListener("click", startPlay);
 $("again-btn").addEventListener("click", () => { newGame(Date.now() % 100000); startPlay(); });
+$("bank-btn").addEventListener("click", () => decideFox(false));
+$("stay-btn").addEventListener("click", () => decideFox(true));
+$("pass-btn").addEventListener("click", passToOwl);
 $("mute-btn").addEventListener("click", (e) => {
   unlockAudio(); e.target.textContent = toggleMute() ? "🔇" : "🔊";
 });
 addEventListener("keydown", (e) => {
-  if (e.key >= "1" && e.key <= "5") slamFromHand(Number(e.key) - 1);
+  if (e.key >= "1" && e.key <= "5") playFromHand(Number(e.key) - 1);
+  else if (e.key === "b" || e.key === "B") decideFox(false);
+  else if (e.key === "s" || e.key === "S") decideFox(true);
+  else if (e.key === "p" || e.key === "P") passToOwl();
   else if (e.key === "m" || e.key === "M") $("mute-btn").click();
   else if (e.key === "Enter" && state.scene === "title") startPlay();
   else if (e.key === "r" || e.key === "R") { newGame(Date.now() % 100000); startPlay(); }
@@ -501,4 +408,4 @@ addEventListener("keydown", (e) => {
 
 newGame();
 if (SHOT) shotScene(SHOT); else showTitle();
-window.__slamLantern = { state, resolveSlamChain, SUITS };
+window.__thirdBeak = { state, potFor, canEat };

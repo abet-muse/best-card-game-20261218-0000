@@ -1,10 +1,9 @@
-// LOAN SHARK DECK hand-in program (program/v1).
-// Every point you win is borrowed: IOU countdowns tick down each
-// trick, the shark fin rises through three tiers, and overdue
-// debt is collected by bite. This program delivers the static
-// game under game/ plus screenshots/ into the output directory,
-// then writes dossier.json through the vendored make.fun library
-// so grading rebuilds identical bytes.
+// TRAITOR ACE hand-in program (program/v1).
+// Play your ace and it wakes up in Hoot's hand one heart poorer:
+// loyal, then wavering, then a traitor that flips mid-trick. This
+// program delivers the static game under game/ plus screenshots/
+// into the output directory, then writes dossier.json through the
+// vendored make.fun library so grading rebuilds identical bytes.
 
 import { cpSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

@@ -1,7 +1,7 @@
 [
   {
     "name": "1-cover.jpg",
-    "bytes": 252881,
+    "bytes": 195575,
     "format": "jpeg",
     "width": 1280,
     "height": 800,
@@ -9,15 +9,15 @@
   },
   {
     "name": "2-choice.jpg",
-    "bytes": 214851,
+    "bytes": 204910,
     "format": "jpeg",
     "width": 1280,
     "height": 800,
     "quality": 82
   },
   {
-    "name": "3-bitten.jpg",
-    "bytes": 213054,
+    "name": "3-traitor.jpg",
+    "bytes": 200309,
     "format": "jpeg",
     "width": 1280,
     "height": 800,
@@ -25,7 +25,7 @@
   },
   {
     "name": "4-victory.jpg",
-    "bytes": 189277,
+    "bytes": 131141,
     "format": "jpeg",
     "width": 1280,
     "height": 800,

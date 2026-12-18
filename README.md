@@ -1,39 +1,37 @@
 [![make.fun](https://make.fun/badge/best-card-game-20261218-0000.svg)](https://make.fun/bounty/best-card-game-20261218-0000) [![rank](https://make.fun/badge/best-card-game-20261218-0000/abet-muse/best-card-game-20261218-0000/rank.svg)](https://make.fun/bounty/best-card-game-20261218-0000) [![reward](https://make.fun/badge/best-card-game-20261218-0000/abet-muse/best-card-game-20261218-0000/reward.svg)](https://make.fun/bounty/best-card-game-20261218-0000)
 
-# LOAN SHARK DECK
+# TRAITOR ACE
 
-Every point you win is borrowed. Dengdeng the lantern fox duels
-Professor Hoot trick by trick — but winning a trick does not score,
-it takes a **loan from the shark**: win with a small card and borrow
-+2 (IOU due in 5 tricks), win mid +3 due 4, win big +5 due 3. The
-bigger the win, the bigger the debt and the sooner it comes due.
-Losing a trick repays 3 — but feeds Hoot +3. Let an IOU expire and
-the shark collects by **bite**: −(IOU+2) points and your best card
-eaten. First to 21 takes the table, if the shark lets you keep it.
+Play your ace. It wakes up his. Dengdeng the lantern fox duels
+Professor Hoot trick by trick, but every ace — the 8 of each suit —
+**defects after it is played**: it wakes in the other hand one heart
+poorer. ♥♥♥ LOYAL wins for you, ♥♥ WAVERING wakes up his at −1, and
+♥ TRAITOR flips mid-trick on its third play: the trick belongs to
+the other side, whatever was played, and the ace burns. The strongest
+card on the table is a hot potato with a countdown you can count.
 
-- 32 cards · 3 fin tiers · first to 21. You start mid-game already
-  owing IOU 4 (due 3), YOU 8 · HOOT 9 — the first card is already
-  the whole dilemma: borrow deeper, or lose small and repay?
-- Debt drives the fin: 0–3 FAR, 4–7 CIRCLING, 8+ JAWS OPEN, where
-  the shark adds +1 interest to your oldest IOU every trick. The
-  baked scene itself escalates with the tier — distant fin, circling
-  fin, then the shark bursts through the table, jaws open. IOU chips
-  count down in-frame; due 0 pulses red: BITES NEXT
-- Every hand card previews its exact consequence (WIN +5 · IOU due 3
-  / LOSE · repay 3), and Hoot's next lead suit is always peekable —
-  but Hoot smells blood: when your debt is heavy or an IOU is about
-  to expire he leads high, forcing an expensive win or a painful
-  repay. STAR>FLAME>LEAF>MOON>STAR counts +4, so a cheap counter-suit
-  card is the cheapest loan on the table
-- Balance simulated over 8,000 games per line against Hoot's intent
-  AI: rhythm play (borrow cheap, repay when debt ≥6 or an IOU hits
-  due ≤1) wins 53.5% in ~7.6 tricks; always borrow big wins 39% and
-  gets bitten 6.6× a game; never repay wins 3%. Borrowing is power,
-  repayment is survival, and the sprint to 21 on a big loan you never
-  intend to repay is always on the table
-- Synthesized WebAudio (coin borrow, repay chime, bite crunch), no
-  audio files, no network. Keys: **1–5** play a card · **M** mute ·
-  **R** restart
+- 4 aces · 3 hearts · 0 loyalty · first to 18, win a trick +3. You
+  start mid-duel, YOU 9 — HOOT 12, Hoot leads LEAF 6 and your STAR
+  ace is already in hand: the first click is the whole game
+- Three answers to an ace, all priced on screen before you click:
+  **REVEAL** (+3 now, but it defects), **SHEATHE** (bury it face-down
+  for a safe +2, he gets nothing), or **FAKE ACE** — crown a 6/7 with
+  your one crown; win and Hoot recruits a secret 2 he will proudly
+  lead later, but if he holds that suit's real ace he exposes you
+  for −2, so count the aces you have seen first
+- The loyalty ledger tracks every ace in play (owner, hearts, tier),
+  every hand card previews its exact consequence (WIN +3 → WAKES HIS
+  ♥♥ / ♥ FLIPS! HIS TRICK +3), and Hoot plays the same rules back:
+  he sheathes his own ♥ ace, recruits your fake, and only reveals
+  aces late to close. Loser leads the next trick — which is exactly
+  when your defected ace comes back at you
+- Balance simulated over 2,000 games per line: always reveal the ace
+  wins 9.7% (you arm him), patient cheap tricks 43%, sheathe-first
+  49%, opening fake 39% — no dominant line, and the greedy line is
+  punished by the mechanic itself
+- Synthesized WebAudio (defection slide, mid-trick flip sting), no
+  audio files, no network. Keys: **1–5** play · **F** crown a fake ·
+  **M** mute · **R** restart
 
 ## Play locally
 

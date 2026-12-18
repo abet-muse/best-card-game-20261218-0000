@@ -1,1 +1,1 @@
-[{"name":"1-cover.jpg","query":"?shot=cover","waitMs":1400},{"name":"2-choice.jpg","query":"?shot=choice","waitMs":1400},{"name":"3-bitten.jpg","query":"?shot=bitten","waitMs":1400},{"name":"4-victory.jpg","query":"?shot=win","waitMs":1400}]
+[{"name":"1-cover.jpg","query":"?shot=cover","waitMs":1200},{"name":"2-choice.jpg","query":"?shot=choice","waitMs":1200},{"name":"3-traitor.jpg","query":"?shot=traitor","waitMs":1200},{"name":"4-victory.jpg","query":"?shot=win","waitMs":1200}]

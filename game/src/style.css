@@ -72,7 +72,7 @@ html, body { height: 100%; background: #14101f; overflow: hidden;
   box-shadow: 0 34px 44px rgba(20,8,0,.65), 0 0 30px rgba(255,205,80,.85); }
 #owl-hand .card { width: 74px; height: 104px; top: 168px; cursor: default; }
 #owl-hand .card .glyph { font-size: 38px; }
-#intent { position: absolute; top: 176px; right: 24px; z-index: 30; font-size: 21px;
+#intent { position: absolute; top: 176px; left: 24px; z-index: 30; font-size: 21px;
   font-weight: 700; background: rgba(28,16,48,.82); border: 2px solid #c9973f;
   border-radius: 999px; padding: 5px 16px; text-shadow: 0 1px 4px #000; }
 #table-cards .card { cursor: default; }
@@ -86,7 +86,7 @@ html, body { height: 100%; background: #14101f; overflow: hidden;
   font-size: 34px; font-weight: 900; letter-spacing: 1px; color: #fff3cf;
   box-shadow: 0 12px 30px rgba(0,0,0,.65); opacity: 0; pointer-events: none;
   transform: rotate(-7deg); white-space: nowrap; }
-#banner { position: absolute; top: 196px; left: 0; right: 0; z-index: 44; text-align: center;
+#banner { position: absolute; top: 166px; left: 0; right: 0; z-index: 44; text-align: center;
   font-size: 38px; font-weight: 900; letter-spacing: 2px; color: #fff3cf;
   text-shadow: 0 3px 0 #7a3c08, 0 8px 26px rgba(0,0,0,.9); pointer-events: none; }
 body[data-scene="cover"] #table-cards, body[data-scene="cover"] #owl-hand,
@@ -115,13 +115,13 @@ button:hover { filter: brightness(1.18); }
 body[data-scene="win"] #game-title, body[data-scene="lose"] #game-title { font-size: 76px; }
 body[data-scene="lose"] #game-title { color: #b9c8e8; text-shadow: 0 3px 0 #2c3a5e, 0 6px 22px #000; }
 /* counter-suit ring: the rule loop, readable on the table itself */
-#counter-ring { position: absolute; left: 16px; bottom: 118px; z-index: 7;
+#counter-ring { position: absolute; left: 16px; bottom: 150px; z-index: 7;
   display: flex; align-items: center; gap: 5px; padding: 8px 14px;
   background: rgba(28,16,48,.85); border: 2px solid #c9973f; border-radius: 999px;
   font-size: 24px; font-weight: 900; box-shadow: 0 8px 20px rgba(0,0,0,.6); }
 #counter-ring .ring-label { font-size: 14px; letter-spacing: 2px; color: #f5d98b;
   margin-right: 4px; }
-#counter-ring .ring-node { width: 36px; height: 36px; display: grid; place-items: center;
+#counter-ring .ring-node { width: 30px; height: 30px; display: grid; place-items: center;
   border-radius: 50%; background: #f7ead0; border: 2px solid #a97c2f; }
 #counter-ring .ring-node.star { color: #c9860a; } #counter-ring .ring-node.flame { color: #c23a12; }
 #counter-ring .ring-node.leaf { color: #2e7d32; } #counter-ring .ring-node.moon { color: #14708c; }
@@ -131,3 +131,5 @@ body[data-scene="lose"] #game-title { color: #b9c8e8; text-shadow: 0 3px 0 #2c3a
 .card .dmg.counter { color: #ffd76a; top: auto; bottom: -40px; font-size: 34px; }
 body[data-scene="win"] #backdrop { object-position: 50% 30%; }
 body[data-scene="lose"] #backdrop { object-position: 50% 34%; }
+/* v2 staging: owl face gag unoccluded in mid frame */
+body[data-scene="mid"] #owl-hand { display: none; }

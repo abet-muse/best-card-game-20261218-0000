@@ -1,7 +1,7 @@
-// TRAITOR ACE hand-in program (program/v1).
-// Play your ace and it wakes up in Hoot's hand one heart poorer:
-// loyal, then wavering, then a traitor that flips mid-trick. This
-// program delivers the static game under game/ plus screenshots/
+// THE LIE GROWS LEGS hand-in program (program/v1).
+// Bluff +3 and the lie makes the front page: every surviving lie
+// raises the headline tier, and a caught lie is stomped by its own
+// headline. This program copies the static game and screenshots
 // into the output directory, then writes dossier.json through the
 // vendored make.fun library so grading rebuilds identical bytes.
 

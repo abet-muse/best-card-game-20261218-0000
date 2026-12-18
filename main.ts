@@ -1,20 +1,20 @@
-// LOAN SHARK DECK — hand-in program (program/v1).
-// The playable game is the static bundle under game/; this program
-// delivers it: copy game/ and screenshots/ into the output directory
-// exactly as they sit in the repository, then write dossier.json with
-// the vendored make.fun library so the grader can rebuild the same
-// bytes and compare.
+// LOAN SHARK DECK hand-in program (program/v1).
+// Every point you win is borrowed: IOU countdowns tick down each
+// trick, the shark fin rises through three tiers, and overdue
+// debt is collected by bite. This program delivers the static
+// game under game/ plus screenshots/ into the output directory,
+// then writes dossier.json through the vendored make.fun library
+// so grading rebuilds identical bytes.
 
 import { cpSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildDossier, type DossierCaps } from "./vendor/makefun-game.ts";
 
-const root = fileURLToPath(new URL(".", import.meta.url));
-const out = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
+const repoRoot = fileURLToPath(new URL(".", import.meta.url));
+const outputDir = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
 
-// Caps mirror the competition gate: four screenshots of 256 KiB each,
-// a bounded game tree, and the dossier text window.
+// Dossier caps mirror the competition gate exactly.
 const caps: DossierCaps = {
   text_max_bytes: 163_840,
   screenshots: { max: 4, max_bytes: 262_144 },
@@ -23,13 +23,13 @@ const caps: DossierCaps = {
   game_path_max_bytes: 1_000,
 };
 
-mkdirSync(out, { recursive: true });
-cpSync(join(root, "game"), join(out, "game"), { recursive: true });
+mkdirSync(outputDir, { recursive: true });
+cpSync(join(repoRoot, "game"), join(outputDir, "game"), { recursive: true });
 
-const shots = join(root, "screenshots");
-if (existsSync(shots)) {
-  mkdirSync(join(out, "screenshots"), { recursive: true });
-  cpSync(shots, join(out, "screenshots"), { recursive: true });
+const shotsDir = join(repoRoot, "screenshots");
+if (existsSync(shotsDir)) {
+  mkdirSync(join(outputDir, "screenshots"), { recursive: true });
+  cpSync(shotsDir, join(outputDir, "screenshots"), { recursive: true });
 }
 
-writeFileSync(join(out, "dossier.json"), buildDossier(out, caps));
+writeFileSync(join(outputDir, "dossier.json"), buildDossier(outputDir, caps));

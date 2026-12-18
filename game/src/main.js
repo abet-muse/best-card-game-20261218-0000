@@ -1,271 +1,495 @@
-// LOAN SHARK DECK — UI, scene staging, synthesized audio.
-// The shark is the mechanism: baked scene swaps by fin tier
-// (FAR fins -> CIRCLING choice -> JAWS OPEN jaws -> bite flash),
-// SVG fins rise in the foreground, IOU chips count down in-frame.
-import {
-  SUITS, TIER_LABEL, createGame, preview, playCard, debtOf, finTier,
-} from './core.js';
+// TRAITOR ACE — play your ace, it wakes up his.
+// Every ace (the 8 of each suit) defects after it is played: it wakes
+// in the other hand one heart poorer. ♥♥♥ loyal, ♥♥ wavering (-1),
+// ♥ traitor: played a third time it flips mid-trick and the trick
+// belongs to the other side. Sheathe an ace face-down for a safe +2,
+// or crown a 6/7 as a fake ace and let Hoot recruit a secret 2.
 
-const $ = (id) => document.getElementById(id);
-const SCENES = {
-  fins: 'assets/fins.webp',
-  choice: 'assets/choice.webp',
-  jaws: 'assets/jaws.webp',
-  bite: 'assets/bite.webp',
+const SUITS = {
+  STAR: { glyph: '★', color: '#b8860b' },
+  MOON: { glyph: '☾', color: '#274b9f' },
+  LEAF: { glyph: '❦', color: '#1e7a3c' },
+  FLAME: { glyph: '♨', color: '#c33228' },
 };
-for (const src of Object.values(SCENES)) { const im = new Image(); im.src = src; }
-
-let g = createGame();
-let busy = false;
-let muted = false;
-let ac = null;
-let sceneName = '';
-let sceneFront = $('scene-a');
-
-// Screenshot staging (?shot=cover|choice|bitten|win|lose) mirrors the
-// cover frame: same staging, live UI, one frame proves the whole loop.
+const BEATS = { STAR: 'FLAME', FLAME: 'LEAF', LEAF: 'MOON', MOON: 'STAR' };
+const TARGET = 18;
+const $ = (id) => document.getElementById(id);
 const shot = new URLSearchParams(location.search).get('shot');
-const seedParam = new URLSearchParams(location.search).get('seed');
-if (seedParam != null && !shot) g = createGame(Number(seedParam) || 1);
-let shotBanner = null;
-let shotLog = null;
-let shotStamp = null;
-if (shot === 'cover') {
-  g.you = 14; g.hoot = 12;
-  g.ious = [{ amt: 5, due: 0 }, { amt: 4, due: 1 }];
-  g.hand = [{ s: 0, v: 8 }, { s: 1, v: 7 }, { s: 2, v: 5 }, { s: 3, v: 3 }, { s: 0, v: 2 }];
-  g.lead = { s: 3, v: 6 }; g.nextSuit = 0;
-  shotBanner = 'IOU DUE TODAY — PAY UP OR GET BITTEN';
-  shotLog = 'Debt <b>9</b>: jaws open, +1 interest every trick. Win big and borrow deeper, or lose small to repay 3 — the IOU 5 bites after this trick.';
-} else if (shot === 'choice') {
-  g.you = 8; g.hoot = 9;
-  g.ious = [{ amt: 4, due: 2 }];
-  g.hand = [{ s: 0, v: 8 }, { s: 2, v: 6 }, { s: 1, v: 5 }, { s: 3, v: 3 }, { s: 2, v: 1 }];
-  g.lead = { s: 2, v: 4 }; g.nextSuit = 1;
-  shotBanner = 'WIN BIG +5 — OR LOSE SMALL & REPAY 3?';
-  shotLog = 'You already owe the shark <b>4</b> (due in 2). Every card previews its loan: win small +2 due 5, win big +5 due 3, lose to repay 3.';
-} else if (shot === 'bitten') {
-  g.you = 8; g.hoot = 12; g.bites = 1; g.tricks = 5;
-  g.ious = [{ amt: 3, due: 2 }];
-  g.hand = [{ s: 2, v: 5 }, { s: 1, v: 4 }, { s: 0, v: 2 }, { s: 3, v: 6 }, { s: 2, v: 3 }];
-  g.lead = { s: 0, v: 7 }; g.nextSuit = 3;
-  shotBanner = 'MISS A PAYMENT. LOSE A CARD.';
-  shotLog = '<b>BITTEN!</b> IOU 5 expired: −7 points and your 8 STAR got eaten. Debt drops to 3 — the fin backs off. For now.';
-  shotStamp = 'BITTEN −7 POINTS<small>YOUR BEST CARD GOT EATEN</small>';
-} else if (shot === 'win') {
-  g.you = 21; g.hoot = 15; g.ious = [];
-  g.over = true; g.winner = 'you';
-  g.tricks = 9; g.borrowed = 18; g.repaid = 12; g.bites = 1;
-  g.hand = [{ s: 0, v: 8 }, { s: 1, v: 7 }, { s: 2, v: 5 }, { s: 3, v: 3 }, { s: 0, v: 2 }];
-  g.lead = { s: 3, v: 6 }; g.nextSuit = 0;
-  shotLog = 'Borrowed big, repaid on time, reached <b>21</b> debt-free. The shark swims off hungry.';
-} else if (shot === 'lose') {
-  g.you = 9; g.hoot = 21; g.ious = [{ amt: 6, due: 0 }];
-  g.over = true; g.winner = 'hoot';
-  g.tricks = 8; g.borrowed = 21; g.repaid = 6; g.bites = 2;
-}
 
-function setScene(name) {
-  if (name === sceneName) return;
-  sceneName = name;
-  const back = sceneFront === $('scene-a') ? $('scene-b') : $('scene-a');
-  back.src = SCENES[name];
-  back.style.opacity = '1';
-  sceneFront.style.opacity = '0';
-  sceneFront = back;
-}
-function sceneForState() {
-  if (g.over) return g.winner === 'you' ? 'choice' : 'bite';
-  return ['', 'fins', 'choice', 'jaws'][finTier(debtOf(g))];
-}
+let state = null;
+let muted = false;
+let audioCtx = null;
 
-function tone(f, t, d, type, vol) {
+function tone(freq, dur, type = 'sine', gain = 0.08, when = 0) {
   if (muted) return;
   try {
-    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
-    if (ac.state === 'suspended') ac.resume();
-    const o = ac.createOscillator(); const gn = ac.createGain();
-    o.type = type || 'sine';
-    o.frequency.setValueAtTime(f, ac.currentTime + t);
-    gn.gain.setValueAtTime(vol || 0.12, ac.currentTime + t);
-    gn.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + t + d);
-    o.connect(gn).connect(ac.destination);
-    o.start(ac.currentTime + t); o.stop(ac.currentTime + t + d);
-  } catch { /* audio is garnish, never a blocker */ }
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const t = audioCtx.currentTime + when;
+    const osc = audioCtx.createOscillator();
+    const amp = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, t);
+    amp.gain.setValueAtTime(gain, t);
+    amp.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    osc.connect(amp).connect(audioCtx.destination);
+    osc.start(t);
+    osc.stop(t + dur);
+  } catch { /* sound is decoration; never break a trick */ }
 }
-function sfx(kind) {
-  if (kind === 'borrow') { tone(1320, 0, 0.14, 'triangle'); tone(1760, 0.07, 0.18, 'triangle'); tone(196, 0.02, 0.3, 'sawtooth', 0.05); }
-  if (kind === 'repay') { tone(660, 0, 0.16, 'triangle'); tone(880, 0.09, 0.2, 'triangle'); }
-  if (kind === 'interest') tone(220, 0, 0.22, 'sawtooth', 0.06);
-  if (kind === 'bite') { tone(90, 0, 0.45, 'sawtooth', 0.22); tone(55, 0.05, 0.5, 'square', 0.16); tone(1400, 0.02, 0.1, 'square', 0.05); }
-  if (kind === 'win') [523, 659, 784, 1046].forEach((f, i) => tone(f, i * 0.11, 0.3, 'triangle', 0.14));
-  if (kind === 'lose') [392, 330, 262, 196].forEach((f, i) => tone(f, i * 0.14, 0.34, 'triangle', 0.13));
+const sfx = {
+  play: () => tone(520, 0.12, 'triangle'),
+  win: () => { tone(660, 0.14, 'triangle'); tone(880, 0.2, 'triangle', 0.08, 0.1); },
+  lose: () => tone(220, 0.25, 'sawtooth', 0.05),
+  defect: () => { tone(980, 0.16, 'sine'); tone(620, 0.22, 'sine', 0.08, 0.12); tone(390, 0.3, 'sine', 0.08, 0.26); },
+  flip: () => { tone(140, 0.4, 'sawtooth', 0.11); tone(1180, 0.3, 'square', 0.05, 0.05); },
+  sheathe: () => tone(440, 0.18, 'sine'),
+  crown: () => { tone(780, 0.12, 'triangle'); tone(1040, 0.18, 'triangle', 0.07, 0.09); },
+};
+
+function card(suit, val) {
+  return { suit, val, ace: val === 8, hearts: val === 8 ? 3 : 0, fake: false, poison: false };
 }
 
-function finSVG(size, color) {
-  return `<svg width="${size}" height="${size * 0.82}" viewBox="0 0 100 82"><path d="M6 82 Q30 18 88 4 Q58 34 62 82 Z" fill="${color}" stroke="#0a1622" stroke-width="4"/><path d="M6 82 Q50 66 96 82" fill="none" stroke="#bfe6f2" stroke-width="5" stroke-linecap="round"/></svg>`;
-}
-const SUIT_SVG = [
-  '<svg viewBox="0 0 100 100"><path d="M50 4 L62 38 L98 38 L69 59 L80 94 L50 72 L20 94 L31 59 L2 38 L38 38 Z"/></svg>',
-  '<svg viewBox="0 0 100 100"><path d="M66 6 A44 44 0 1 0 66 94 A35 35 0 1 1 66 6 Z"/></svg>',
-  '<svg viewBox="0 0 100 100"><circle cx="50" cy="30" r="21"/><circle cx="29" cy="56" r="21"/><circle cx="71" cy="56" r="21"/><path d="M46 62 L54 62 L60 96 L40 96 Z"/></svg>',
-  '<svg viewBox="0 0 100 100"><path d="M50 2 C66 30 84 44 84 66 A34 30 0 1 1 16 66 C16 44 34 30 50 2 Z"/></svg>',
-];
-function cardHTML(c, fx, key) {
-  const s = SUITS[c.s];
-  return `<div class="v">${c.v}</div><div class="s" style="color:${s.fg}">${SUIT_SVG[c.s]}</div>` +
-    (key ? `<div class="key">${key}</div>` : '') +
-    (fx ? `<div class="fx ${fx.win ? 'win' : 'repay'}">${fx.text}</div>` : '');
-}
-function burst(xPct, yPct, text, color, n) {
-  const layer = $('fx-layer');
-  for (let i = 0; i < (n || 8); i++) {
-    const el = document.createElement('div');
-    el.className = 'coin'; el.textContent = '$';
-    el.style.left = `${xPct}%`; el.style.top = `${yPct}%`;
-    el.style.setProperty('--dx', `${(Math.random() - 0.5) * 260}px`);
-    el.style.setProperty('--dy', `${-60 - Math.random() * 150}px`);
-    layer.appendChild(el);
-    setTimeout(() => el.remove(), 900);
+// Deterministic shuffle so screenshots and replays are stable.
+function shuffledDeck(cards, seed) {
+  let s = seed >>> 0;
+  const rand = () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+  for (let i = cards.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [cards[i], cards[j]] = [cards[j], cards[i]];
   }
-  if (text) {
-    const el = document.createElement('div');
-    el.className = 'float-num'; el.textContent = text;
-    el.style.left = `${xPct - 2}%`; el.style.top = `${yPct - 4}%`;
-    el.style.color = color || '#ffd76e';
-    layer.appendChild(el);
-    setTimeout(() => el.remove(), 1150);
-  }
+  return cards;
 }
-function showStamp(html, ms) {
-  const st = $('stamp');
-  st.innerHTML = html; st.hidden = false;
-  st.classList.remove('pop'); void st.offsetWidth; st.classList.add('pop');
-  if (ms) setTimeout(() => { st.hidden = true; }, ms);
+
+function reset(seed = 20261218) {
+  const used = new Set();
+  const take = (c) => { used.add(c.suit + c.val); return c; };
+  state = {
+    you: 9, hoot: 12, crowns: 1, trick: 1,
+    phase: 'respond', crownMode: false, over: false,
+    stats: { revealed: 0, defected: 0, flips: 0, sheathed: 0, fakes: 0 },
+    hand: [take(card('STAR', 8)), take(card('FLAME', 7)), take(card('MOON', 5)),
+           take(card('LEAF', 3)), take(card('STAR', 2))],
+    hootHand: [take(card('MOON', 8)), take(card('FLAME', 4)), take(card('STAR', 5)), take(card('LEAF', 2))],
+    deck: [],
+    lead: { card: card('LEAF', 6), by: 'hoot' },
+    resp: null,
+  };
+  used.add('LEAF6');
+  for (const suit of Object.keys(SUITS)) {
+    for (let v = 1; v <= 8; v++) {
+      if (!used.has(suit + v)) state.deck.push(card(suit, v));
+    }
+  }
+  shuffledDeck(state.deck, seed);
+  $('end-plaque').hidden = true;
+  $('stamp').hidden = true;
+  $('speech').hidden = true;
+  $('log').innerHTML = '';
+  log('Mid-duel: Hoot 12, you 9. He leads LEAF 6 — your STAR ace is watching you back.');
+  banner('Hoot leads LEAF 6. Reveal the ace?');
+  render();
+}
+
+function log(msg) {
+  const div = document.createElement('div');
+  div.textContent = msg;
+  $('log').prepend(div);
+  while ($('log').children.length > 6) $('log').lastChild.remove();
+}
+
+function banner(msg, red = false) {
+  $('banner').textContent = msg;
+  $('banner').className = red ? 'red' : '';
+}
+
+function effective(c, opp) {
+  let e = c.val + (BEATS[c.suit] === opp.suit ? 3 : 0);
+  if (c.ace && c.hearts === 2) e -= 1;
+  return e;
+}
+
+function heartsLabel(c) {
+  return '♥'.repeat(c.hearts) + '♡'.repeat(3 - c.hearts);
+}
+
+function cardHTML(c, extraClass = '') {
+  if (!c) return '<div class="card empty"></div>';
+  const suit = SUITS[c.suit];
+  let cls = '';
+  if (c.ace) cls = c.hearts === 3 ? 'ace' : c.hearts === 2 ? 'waver' : 'traitor';
+  else if (c.fake) cls = 'fake';
+  const hearts = c.ace ? `<div class="hearts">${heartsLabel(c)}</div>` : '';
+  const crown = c.fake ? '<div class="hearts">♛?</div>' : '';
+  return `<div class="card ${cls} ${extraClass}"><div class="num" style="color:${suit.color}">${c.val}</div>${hearts}${crown}` +
+    `<div class="glyph" style="color:${suit.color}">${suit.glyph}</div>` +
+    `<div class="suit" style="color:${suit.color}">${c.suit}${c.ace ? ' ACE' : ''}</div></div>`;
+}
+
+// One-line consequence preview under every hand card: the decision is
+// readable before the click, never a surprise after it.
+function preview(c) {
+  if (state.phase === 'respond' && state.lead) {
+    const lead = state.lead.card;
+    if (c.ace && c.hearts === 1) return ['danger', '♥ FLIPS! HIS TRICK +3'];
+    const mine = effective(c, lead);
+    const his = effective(lead, c);
+    if (c.ace) {
+      return mine > his
+        ? ['win', `WIN +3 → HIS ${'♥'.repeat(c.hearts - 1)}`]
+        : ['danger', `LOSE · DEFECTS ${'♥'.repeat(c.hearts - 1)}`];
+    }
+    if (mine > his) return ['win', `WIN TRICK +3 (${mine}–${his})`];
+    if (mine === his) return ['', `TIE ${mine}–${his} · NO SCORE`];
+    return ['', `LOSE TRICK (${mine}–${his})`];
+  }
+  if (c.ace && c.hearts === 1) return ['danger', '♥ FLIPS! HIS TRICK +3'];
+  if (c.ace) return ['', `LEAD ACE → DEFECTS ${'♥'.repeat(c.hearts - 1)}`];
+  return ['', `LEAD ${c.suit} ${c.val}`];
 }
 
 function render() {
-  const debt = debtOf(g);
-  const tier = finTier(debt);
-  $('you').textContent = g.you;
-  $('hoot').textContent = g.hoot;
-  $('debt-n').textContent = `IOU ${debt}`;
-  $('debt-label').textContent = `DEBT ${debt} · ${TIER_LABEL[tier]}${tier === 3 ? ' (+1/trick)' : ''}`;
-  for (let i = 1; i <= 3; i++) $('seg' + i).className = 'seg' + (i <= tier ? ' on' + tier : '');
-  const sizes = [52, 84, 128]; const cols = ['#5a7d94', '#3d6a8c', '#274b66'];
-  $('fins').innerHTML = sizes.map((sz, i) =>
-    `<div class="fin${i < tier ? ' on' : ''}" style="transform:translateY(${i < tier ? 0 : 30}px) scale(${i < tier ? 1 : 0.75})">${finSVG(sz, cols[i])}</div>`).join('');
-  $('ious').innerHTML = g.ious.length
-    ? g.ious.map((x) =>
-      `<div class="iou${x.due <= 1 ? ' urgent' : ''}">IOU ${x.amt} · due ${x.due}${x.due <= 0 ? ' ! BITES NEXT' : x.due === 1 ? ' !' : ''}</div>`).join('')
-    : '<div class="iou free">DEBT-FREE</div>';
-  const lead = document.createElement('div');
-  lead.className = 'card lead';
-  lead.style.background = SUITS[g.lead.s].bg;
-  lead.innerHTML = cardHTML(g.lead, null, null);
-  $('lead').replaceChildren(lead);
-  $('intent').textContent = g.over || g.nextSuit == null
-    ? 'NEXT LEAD: —'
-    : `NEXT LEAD: ${SUITS[g.nextSuit].n} ?`;
-  $('hand').innerHTML = '';
-  g.hand.forEach((c, i) => {
-    const b = document.createElement('button');
-    b.className = 'card';
-    b.style.background = SUITS[c.s].bg;
-    b.innerHTML = cardHTML(c, g.over ? null : preview(g, i), i + 1);
-    b.disabled = busy || g.over;
-    b.setAttribute('aria-label', `Play ${c.v} ${SUITS[c.s].n}`);
-    b.onclick = () => play(i);
-    $('hand').appendChild(b);
+  $('score-you').textContent = state.you;
+  $('score-hoot').textContent = state.hoot;
+  $('trick-n').textContent = state.trick;
+  $('deck-n').textContent = state.deck.length;
+  $('crowns-n').textContent = state.crowns;
+  $('hoot-hand').innerHTML = state.hootHand.map(() => '<div class="card back"></div>').join('');
+  $('lead-slot').innerHTML = cardHTML(state.lead?.card);
+  $('resp-slot').innerHTML = cardHTML(state.resp?.card);
+  $('lead-label').textContent = state.lead ? (state.lead.by === 'hoot' ? 'HOOT LEADS' : 'YOU LEAD') : 'LEAD';
+  $('defect-arrow').style.visibility =
+    state.hand.some((c) => c.ace) && state.phase === 'respond' ? 'visible' : 'hidden';
+
+  const inPlay = [
+    ...state.hand.map((c) => [c, 'YOU']),
+    ...state.hootHand.map((c) => [c, 'HOOT']),
+    ...(state.lead ? [[state.lead.card, 'TABLE']] : []),
+    ...(state.resp ? [[state.resp.card, 'TABLE']] : []),
+  ].filter(([c]) => c.ace || c.fake);
+  $('ledger').innerHTML = inPlay.length
+    ? inPlay.map(([c, who]) => c.fake
+        ? `♛ fake ${c.suit} (secret 2) — with ${who}`
+        : `${SUITS[c.suit].glyph} ${c.suit} ACE ${heartsLabel(c)} ` +
+          `${c.hearts === 3 ? 'LOYAL' : c.hearts === 2 ? 'WAVERING −1' : 'TRAITOR — flips!'} — with ${who}`
+      ).join('<br>')
+    : 'No aces in play.';
+
+  $('hand').innerHTML = state.hand.map((c, i) => {
+    const [cls, text] = preview(c);
+    const sheatheBtn = c.ace
+      ? `<button class="alt sheathe" data-sheathe="${i}">SHEATHE +2</button>` : '';
+    return `<div class="hwrap"><div data-play="${i}">${cardHTML(c)}</div>` +
+      `<div class="preview ${cls}">${state.crownMode && !c.ace && c.val >= 6 ? '♛ CROWN THIS FAKE?' : text}</div>${sheatheBtn}</div>`;
+  }).join('');
+  document.querySelectorAll('[data-play]').forEach((el) => {
+    el.addEventListener('click', () => play(Number(el.dataset.play)));
   });
-  const banner = $('banner');
-  banner.className = 'tier' + tier;
-  banner.style.visibility = g.over ? 'hidden' : 'visible';
-  if (shotBanner) banner.textContent = shotBanner;
-  else if (g.over) {
-    banner.textContent = g.winner === 'you'
-      ? `YOU ${g.you} — THE SHARK SWIMS OFF HUNGRY`
-      : `HOOT ${g.hoot} — THE SHARK COLLECTS`;
-  } else if (tier === 3) banner.textContent = `JAWS OPEN — DEBT ${debt}, INTEREST +1/TRICK. REPAY NOW.`;
-  else if (tier === 2) banner.textContent = `DEBT ${debt} — THE FIN IS CIRCLING. BORROW MORE, OR REPAY?`;
-  else banner.textContent = `DEBT ${debt} — FIN IS FAR. BORROW WHILE IT'S CHEAP.`;
-  if (g.over) {
-    $('end-title').textContent = g.winner === 'you'
-      ? '21 — PAID IN FULL'
-      : 'COLLECTED BY THE SHARK';
-    $('end-stats').innerHTML =
-      (g.winner === 'you'
-        ? `You reached 21 owing ${debt}. The shark swims off hungry.<br>`
-        : `Hoot reached 21. You end owing ${debt}.<br>`) +
-      `${g.tricks} tricks · borrowed ${g.borrowed} · repaid ${g.repaid} · bitten ${g.bites}×`;
-    $('end-plaque').hidden = false;
-  } else {
-    $('end-plaque').hidden = true;
-  }
-  setScene(sceneForState());
+  document.querySelectorAll('[data-sheathe]').forEach((el) => {
+    el.addEventListener('click', () => sheathe(Number(el.dataset.sheathe)));
+  });
+  $('crown-btn').className = state.crownMode ? 'on' : 'alt';
+  $('crown-btn').textContent = state.crownMode ? 'PICK A 6/7 TO CROWN…' : 'CROWN A FAKE (F)';
+}
+
+function draw(who) {
+  const hand = who === 'you' ? state.hand : state.hootHand;
+  while (hand.length < 5 && state.deck.length) hand.push(state.deck.pop());
+}
+
+function checkEnd() {
+  if (state.you < TARGET && state.hoot < TARGET) return false;
+  state.over = true;
+  const win = state.you >= TARGET;
+  $('end-img').src = win ? 'assets/win.webp' : 'assets/lose.webp';
+  $('end-title').textContent = win ? 'VICTORY!' : 'DEFEATED';
+  $('end-stats').innerHTML =
+    `${state.you} — ${state.hoot}. ${win
+      ? 'You revealed it at exactly the right trick.'
+      : 'Your own ace did this to you.'}<br>` +
+    `Aces revealed ${state.stats.revealed} · defections ${state.stats.defected} · ` +
+    `mid-trick flips ${state.stats.flips} · sheathed ${state.stats.sheathed} · fake aces ${state.stats.fakes}`;
+  $('end-plaque').hidden = false;
+  if (win) sfx.win(); else sfx.lose();
+  return true;
+}
+
+function sheathe(i) {
+  if (state.over || state.phase === 'anim') return;
+  const c = state.hand[i];
+  if (!c?.ace) return;
+  state.hand.splice(i, 1);
+  state.you += 2;
+  state.stats.sheathed++;
+  sfx.sheathe();
+  log(`You sheathe the ${c.suit} ace face-down. +2, and Hoot gets nothing.`);
+  banner(`Sheathed. Safe +2 — now ${state.you}–${state.hoot}.`);
+  draw('you');
+  render();
+  checkEnd();
 }
 
 function play(i) {
-  if (busy || g.over) return;
-  busy = true;
-  shotBanner = null;
-  const ev = playCard(g, i);
-  const lines = [];
-  let bitten = false;
-  for (const e of ev) {
-    if (e.t === 'borrow') {
-      lines.push(`Borrowed <b>+${e.amt}</b> — IOU due in ${e.due} tricks. The fin slides closer…`);
-      sfx('borrow'); burst(46, 58, `+${e.amt}`, '#ffd76e', 9);
-    }
-    if (e.t === 'repay') {
-      lines.push(e.amt > 0
-        ? `You lose small on purpose: repaid <b>${e.amt}</b>. Hoot +3, fin backs off.`
-        : 'You lose with no debt to repay. Hoot +3 — that one just hurt.');
-      sfx('repay'); burst(46, 58, e.amt > 0 ? `−${e.amt} IOU` : '', '#9df0b4', 4);
-    }
-    if (e.t === 'interest') { lines.push('JAWS OPEN: <b>+1 interest</b> on your oldest IOU.'); sfx('interest'); }
-    if (e.t === 'bite') {
-      bitten = true;
-      lines.push(`<b>BITTEN!</b> IOU ${e.amt} expired: −${e.penalty} points${e.eaten ? ` and your ${e.eaten.v} ${SUITS[e.eaten.s].n} got eaten` : ''}.`);
-      sfx('bite');
-      showStamp(`BITTEN −${e.penalty} POINTS<small>${e.eaten ? `YOUR ${e.eaten.v} ${SUITS[e.eaten.s].n} GOT EATEN` : 'MISS A PAYMENT. LOSE A CARD.'}</small>`, 1600);
-    }
+  if (state.over || state.phase === 'anim') return;
+  let c = state.hand[i];
+  if (!c) return;
+  if (state.crownMode) {
+    if (c.ace || c.val < 6) { banner('A fake ace must be a 6 or 7. He has standards.', true); return; }
+    if (state.crowns <= 0) { banner('No crowns left.', true); return; }
+    state.crowns--;
+    state.crownMode = false;
+    state.stats.fakes++;
+    state.hand.splice(i, 1);
+    c = { ...c, fake: true };
+    sfx.crown();
+    log(`You crown the ${c.suit} ${c.val} and play it like an ace…`);
+  } else {
+    state.hand.splice(i, 1);
   }
-  if (g.over) sfx(g.winner === 'you' ? 'win' : 'lose');
-  $('log').innerHTML = lines.join(' ');
-  render();
-  if (bitten) {
-    setScene('bite');
-    $('vignette').classList.add('bite-flash');
-    const stage = $('stage');
-    stage.classList.remove('shake'); void stage.offsetWidth; stage.classList.add('shake');
-    setTimeout(() => {
-      $('vignette').classList.remove('bite-flash');
-      sceneName = ''; render();
-    }, 1100);
+  if (c.ace) state.stats.revealed++;
+  sfx.play();
+  if (c.ace && c.hearts === 1) return traitorFlip(c, 'you');
+  if (state.phase === 'respond') {
+    state.resp = { card: c, by: 'you' };
+    state.phase = 'anim';
+    render();
+    setTimeout(resolveTrick, 700);
+  } else {
+    state.lead = { card: c, by: 'you' };
+    state.resp = null;
+    state.phase = 'anim';
+    banner(`You lead ${c.suit} ${c.val}${c.ace ? ' ACE ' + heartsLabel(c) : ''}. Hoot is thinking…`);
+    render();
+    setTimeout(hootRespond, 800);
   }
-  setTimeout(() => { busy = false; render(); }, bitten ? 1150 : 420);
 }
 
-function restart() {
-  g = createGame();
-  busy = false;
-  shotBanner = null;
-  $('stamp').hidden = true;
-  $('log').innerHTML = 'New game. You already owe the shark <b>4</b> (due in 3). Borrow smart, repay on time, never let an IOU expire.';
+function traitorFlip(c, by) {
+  state.phase = 'anim';
+  state.stats.flips++;
+  const other = by === 'you' ? 'hoot' : 'you';
+  if (by === 'you') { state.resp = { card: c, by }; state.hoot += 3; }
+  else { state.lead = { card: c, by }; state.you += 3; }
+  banner(`♥ THE ${c.suit} ACE FLIPS MID-TRICK!`, true);
+  log(`Traitor! The ${c.suit} ace switches sides mid-trick. +3 to ${other === 'hoot' ? 'Hoot' : 'you'}, ace burns.`);
+  $('stamp').innerHTML = by === 'you'
+    ? 'TRAITOR!<small>HIS TRICK · +3 HOOT</small>'
+    : 'TRAITOR!<small>YOUR TRICK · +3 YOU</small>';
+  $('stamp').hidden = false;
+  $('speech').textContent = by === 'you' ? '“I WORK FOR HIM NOW.”' : '“I WORK FOR YOU NOW.”';
+  $('speech').hidden = false;
+  sfx.flip();
+  render();
+  setTimeout(() => {
+    $('stamp').hidden = true;
+    $('speech').hidden = true;
+    nextTrick(other);
+  }, 1600);
+}
+
+function hootSheatheCheck() {
+  const i = state.hootHand.findIndex((c) => c.ace && c.hearts === 1);
+  if (i < 0) return false;
+  const c = state.hootHand.splice(i, 1)[0];
+  state.hoot += 2;
+  draw('hoot');
+  log(`Hoot sheathes his ♥ ${c.suit} ace. +2. He is not stupid.`);
+  return true;
+}
+
+function hootLead() {
+  if (state.over) return;
+  hootSheatheCheck();
+  let i = state.hootHand.findIndex((c) => c.fake); // he believes his recruited "ace"
+  if (i < 0 && state.hoot >= 12) i = state.hootHand.findIndex((c) => c.ace && c.hearts >= 2);
+  if (i < 0) {
+    const mid = state.hootHand.map((c, j) => [c, j])
+      .filter(([c]) => !c.ace && c.val >= 4 && c.val <= 6)
+      .sort((a, b) => a[0].val - b[0].val);
+    i = mid.length ? mid[0][1] : state.hootHand.findIndex((c) => !c.ace);
+  }
+  if (i < 0) i = 0;
+  const c = state.hootHand.splice(i, 1)[0];
+  if (c.ace && c.hearts === 1) return traitorFlip(c, 'hoot');
+  state.lead = { card: c, by: 'hoot' };
+  state.resp = null;
+  state.phase = 'respond';
+  if (c.fake) {
+    banner('Hoot proudly leads his “ace”… it is a secret 2.', true);
+    log('The fake ace is revealed: a secret 2. He recruited a fraud.');
+  } else {
+    banner(`Hoot leads ${c.suit} ${c.val}${c.ace ? ' ACE ' + heartsLabel(c) : ''}. Your move.`);
+  }
   render();
 }
-$('again-btn').onclick = restart;
-$('mute-btn').onclick = () => {
+
+function hootRespond() {
+  hootSheatheCheck();
+  const lead = state.lead.card;
+  const wins = state.hootHand.map((c, j) => [c, j])
+    .filter(([c]) => !c.ace && effective(c, lead) > effective(lead, c))
+    .sort((a, b) => effective(a[0], lead) - effective(b[0], lead));
+  let i;
+  if (wins.length) i = wins[0][1];
+  else {
+    const ai = state.hootHand.findIndex((c) => c.ace && c.hearts >= 2);
+    if (ai >= 0 && (state.hoot >= 9 || lead.val >= 7 || lead.fake)) i = ai;
+    else {
+      i = state.hootHand.map((c, j) => [c, j])
+        .filter(([c]) => !c.ace)
+        .sort((a, b) => a[0].val - b[0].val)[0]?.[1] ?? 0;
+    }
+  }
+  const c = state.hootHand.splice(i, 1)[0];
+  if (c.ace && c.hearts === 1) return traitorFlip(c, 'hoot');
+  state.resp = { card: c, by: 'hoot' };
+  banner(`Hoot answers ${c.suit} ${c.val}${c.ace ? ' ACE ' + heartsLabel(c) : ''}.`);
+  render();
+  setTimeout(resolveTrick, 750);
+}
+
+function resolveTrick() {
+  const lead = state.lead;
+  const resp = state.resp;
+  let leadEff = effective(lead.card, resp.card);
+  let respEff = effective(resp.card, lead.card);
+  // Hoot exposes a fake when he holds that suit's real ace: count the
+  // aces you have seen before you crown one.
+  if (resp.card.fake && !resp.card.poison &&
+      state.hootHand.some((c) => c.ace && c.suit === resp.card.suit)) {
+    respEff = -1;
+    log(`Hoot slaps down the REAL ${resp.card.suit} ace. “Nice try.” Your fake is exposed.`);
+  }
+  let winner = null;
+  if (leadEff > respEff) winner = lead.by;
+  else if (respEff > leadEff) winner = resp.by;
+  const loser = winner ? (winner === 'you' ? 'hoot' : 'you') : resp.by;
+  if (winner) {
+    if (winner === 'you') state.you += 3; else state.hoot += 3;
+    banner(`${winner === 'you' ? 'You win' : 'Hoot wins'} the trick ${leadEff}–${respEff}. +3 → ${state.you}–${state.hoot}.`,
+      winner === 'hoot');
+    log(`${winner === 'you' ? 'You take' : 'Hoot takes'} the trick (${leadEff} vs ${respEff}). +3.`);
+    if (winner === 'you') sfx.win(); else sfx.lose();
+  } else {
+    banner(`Tie ${leadEff}–${respEff}. Nobody scores.`, true);
+    log(`Tie ${leadEff}–${respEff}. Both cards bury.`);
+  }
+  // The afterlife is the whole game: aces defect, fakes get recruited.
+  for (const played of [lead, resp]) {
+    const c = played.card;
+    const other = played.by === 'you' ? 'hoot' : 'you';
+    if (c.ace) {
+      c.hearts--;
+      state.stats.defected++;
+      (other === 'hoot' ? state.hootHand : state.hand).push(c);
+      log(`The ${c.suit} ace wakes up in ${other === 'hoot' ? "Hoot's" : 'your'} hand — ${heartsLabel(c)}` +
+        `${c.hearts === 1 ? ' TRAITOR next time it is played!' : ' WAVERING (−1).'}`);
+      sfx.defect();
+    } else if (c.fake && !c.poison) {
+      if (winner === played.by) {
+        const poison = { suit: c.suit, val: 2, ace: false, hearts: 0, fake: true, poison: true };
+        (other === 'hoot' ? state.hootHand : state.hand).push(poison);
+        log(`${other === 'hoot' ? 'Hoot recruits' : 'You recruit'} the “ace”. It is secretly a 2.`);
+      } else {
+        if (played.by === 'you') state.you = Math.max(0, state.you - 2);
+        else state.hoot = Math.max(0, state.hoot - 2);
+        log(`Exposed! The fake ace loses — ${played.by === 'you' ? 'you pay' : 'Hoot pays'} −2.`);
+      }
+    }
+  }
+  state.phase = 'anim';
+  render();
+  setTimeout(() => nextTrick(loser), 1500);
+}
+
+function nextTrick(leader) {
+  if (checkEnd()) { render(); return; }
+  state.trick++;
+  state.lead = null;
+  state.resp = null;
+  draw('you');
+  draw('hoot');
+  if (!state.hand.length && !state.hootHand.length) {
+    if (state.you >= state.hoot) state.you = TARGET; else state.hoot = TARGET;
+    checkEnd();
+    render();
+    return;
+  }
+  if (leader === 'hoot') {
+    state.phase = 'respond';
+    render();
+    setTimeout(hootLead, 550);
+  } else {
+    state.phase = 'lead';
+    banner('You lead. Reveal, sheathe, fake — or wait?');
+    render();
+  }
+}
+
+// Screenshot scenes: frozen, honest game states (no poster art).
+function applyShot() {
+  if (shot === 'cover') {
+    banner('Hoot leads LEAF 6. Reveal the ace?');
+    render();
+  } else if (shot === 'choice') {
+    // Mid-game: your ace came back wavering, Hoot leads his own ace.
+    state.you = 12;
+    state.hoot = 12;
+    state.trick = 4;
+    state.hand[0] = { ...card('STAR', 8), hearts: 2 };
+    state.hootHand[0] = { ...card('FLAME', 8), hearts: 2 };
+    state.lead = { card: { ...card('MOON', 8), hearts: 3 }, by: 'hoot' };
+    banner('Hoot reveals his MOON ace. Yours came back ♥♥ — answer it?');
+    log('Your STAR ace defected, won for Hoot, and came back WAVERING.');
+    log('Win this and it wakes his again at ♥ TRAITOR.');
+    render();
+  } else if (shot === 'traitor') {
+    state.you = 15;
+    state.hoot = 12;
+    state.trick = 7;
+    state.hand[0] = { ...card('STAR', 8), hearts: 1 };
+    state.lead = { card: card('MOON', 6), by: 'hoot' };
+    state.resp = { card: { ...card('STAR', 8), hearts: 1 }, by: 'you' };
+    state.hand = state.hand.slice(1);
+    state.hoot = 15;
+    state.phase = 'anim';
+    banner('♥ THE STAR ACE FLIPS MID-TRICK!', true);
+    $('stamp').hidden = false;
+    $('speech').hidden = false;
+    log('15–15. You played the ♥ ace. It works for him now.');
+    log('Sheathe the ♥ ace. Always.');
+    render();
+  } else if (shot === 'win') {
+    state.you = 18;
+    state.hoot = 15;
+    state.stats = { revealed: 3, defected: 4, flips: 1, sheathed: 2, fakes: 1 };
+    render();
+    checkEnd();
+  } else if (shot === 'lose') {
+    state.you = 12;
+    state.hoot = 18;
+    state.stats = { revealed: 4, defected: 5, flips: 2, sheathed: 0, fakes: 1 };
+    render();
+    checkEnd();
+  }
+}
+
+$('crown-btn').addEventListener('click', () => { state.crownMode = !state.crownMode; render(); });
+$('restart-btn').addEventListener('click', () => reset());
+$('again-btn').addEventListener('click', () => reset());
+$('mute-btn').addEventListener('click', () => {
   muted = !muted;
   $('mute-btn').textContent = muted ? 'SOUND OFF' : 'SOUND ON';
-};
+});
 document.addEventListener('keydown', (e) => {
   if (e.key >= '1' && e.key <= '5') play(Number(e.key) - 1);
+  else if (e.key === 'f' || e.key === 'F') $('crown-btn').click();
+  else if (e.key === 'r' || e.key === 'R') reset();
   else if (e.key === 'm' || e.key === 'M') $('mute-btn').click();
-  else if (e.key === 'r' || e.key === 'R' || (e.key === 'Enter' && g.over)) restart();
 });
 
-if (shotLog) $('log').innerHTML = shotLog;
-render();
-if (shotStamp) showStamp(shotStamp, 0);
+reset();
+applyShot();

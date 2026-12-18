@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SLAM LANTERN — a card duel with heavy cards</title>
+<link rel="stylesheet" href="src/style.css">
+</head>
+<body>
+<div id="stage">
+  <img id="backdrop" alt="">
+  <div id="world">
+    <div id="title-block">
+      <h1 id="game-title">SLAM&nbsp;LANTERN</h1>
+      <p id="tagline">Cards are heavy here. Slam one down — the shockwave flips the owl's weaker cards.</p>
+    </div>
+    <div id="hud">
+      <div class="plaque teal" id="fox-plaque"><span class="who">★ DENGDENG</span><span class="hp" id="fox-hp">12</span><span class="pips" id="fox-pips"></span></div>
+      <div class="plaque purple" id="owl-plaque"><span class="who">PROF. HOOT ☾</span><span class="hp" id="owl-hp">10</span><span class="pips" id="owl-pips"></span></div>
+    </div>
+    <div id="owl-hand" aria-label="Opponent hand"></div>
+    <div id="intent" title="The owl telegraphs its next suit"></div>
+    <div id="table-cards"></div>
+    <div id="shockwave"></div>
+    <div id="combo-badge"></div>
+    <div id="counter-ring" title="Counter ring: each suit beats the next for +4">
+      <span class="ring-label">COUNTER +4</span>
+      <span class="ring-node star" data-suit="star">★</span><span class="ring-arrow">›</span>
+      <span class="ring-node flame" data-suit="flame">❋</span><span class="ring-arrow">›</span>
+      <span class="ring-node leaf" data-suit="leaf">✿</span><span class="ring-arrow">›</span>
+      <span class="ring-node moon" data-suit="moon">☾</span><span class="ring-arrow">›</span>
+      <span class="ring-node star" data-suit="star">★</span>
+    </div>
+    <div id="banner"></div>
+    <div id="player-hand" aria-label="Your hand"></div>
+    <div id="hint">Click a card to SLAM it · STAR beats FLAME beats LEAF beats MOON beats STAR (+4) · each flip +1 damage</div>
+    <button id="start-btn">▶ &nbsp;START THE DUEL</button>
+    <button id="again-btn" hidden>↻ &nbsp;PLAY AGAIN</button>
+    <button id="mute-btn" title="Mute (M)">🔊</button>
+  </div>
+</div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

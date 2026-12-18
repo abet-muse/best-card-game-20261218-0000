@@ -1,6 +1,7 @@
-// juice.js — fourteen synthesized sounds, zero audio files. Every cue is
-// WebAudio oscillators + filtered noise; the slam thump drops in pitch as
-// the comedy tier rises, flips climb a little ladder, glasses ding brass.
+// juice.js — synthesized sounds, zero audio files. Every cue is
+// WebAudio oscillators + filtered noise: cards whoosh and slam, the
+// beaten card thuds into the dirt, the squad rises on a creaking
+// bend, and the steal lands as coins ripped out of a plaque.
 let ctx = null, master = null, noiseBuf = null, muted = false;
 
 export function unlockAudio() {
@@ -11,7 +12,7 @@ export function unlockAudio() {
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const d = noiseBuf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-  } catch { /* silent tavern is still a tavern */ }
+  } catch { /* silent graveyard is still a graveyard */ }
 }
 export function toggleMute() { muted = !muted; return muted; }
 
@@ -37,19 +38,20 @@ function noise(dur, gain, filterType, from, to, delay = 0) {
 }
 
 export const sfx = {
-  whoosh: () => noise(0.18, 0.06, "bandpass", 400, 1200),              // windup
+  whoosh: () => noise(0.18, 0.06, "bandpass", 400, 1200),              // card flies
   slam: (tier) => { tone("sine", [120, 110, 95, 80][tier], 45, 0.25, 0.5);
-                    noise(0.06, 0.25, "lowpass", 800, 300); },        // heavy card
-  flip: (i) => noise(0.09, 0.12, "highpass", 2000 + 400 * i, 3200),    // chain ladder
+                    noise(0.06, 0.25, "lowpass", 800, 300); },        // trick lands
+  bury: () => { tone("sine", 90, 42, 0.3, 0.45);
+                noise(0.22, 0.2, "lowpass", 500, 140); },             // dirt thud
+  rise: () => { tone("sawtooth", 110, 440, 0.75, 0.07);
+                tone("sawtooth", 165, 660, 0.75, 0.05, 0.08);
+                noise(0.6, 0.1, "bandpass", 300, 900); },             // they climb out
+  steal: (n) => [0, 1, 2, 3].slice(0, Math.min(4, n)).forEach((i) =>
+    tone("sine", 2093 - i * 262, 2093 - i * 262, 0.3, 0.09, i * 0.09)), // coins ripped away
   startle: () => tone("square", 600, 950, 0.22, 0.08),                 // "Hoot?!"
   glassesDing: () => { tone("sine", 2637, 2637, 0.3, 0.06);
                        tone("sine", 3951, 3951, 0.22, 0.04); },
-  featherBurst: () => noise(0.3, 0.3, "lowpass", 1200, 300),
   glassesWhistle: () => tone("sine", 1800, 700, 0.7, 0.05),
-  bowtieFlutter: () => noise(0.5, 0.05, "bandpass", 900, 700),
-  seatThud: () => { tone("sine", 90, 50, 0.15, 0.35);
-                    tone("sawtooth", 300, 180, 0.2, 0.03); },
-  spiral: () => tone("sine", 1200, 300, 0.9, 0.08),
   chime: () => [1319, 1568, 1760, 1976, 2349].forEach(
     (f, i) => tone("sine", f, f, 0.5, 0.07, i * 0.07)),               // lantern sparkle
   win: () => [523, 659, 784, 1047].forEach(
@@ -58,10 +60,4 @@ export const sfx = {
                 tone("square", 500, 420, 0.12, 0.06, 0.95);
                 tone("square", 500, 420, 0.12, 0.06, 1.15); },        // smug hoots
   click: () => tone("sine", 700, 500, 0.08, 0.07),
-  // beak snap: pitch drops as the chain (and the shadow) grows
-  snap: (tier) => { tone("square", [1400, 1100, 850, 620][tier], 300, 0.09, 0.16);
-                    noise(0.05, 0.2, "highpass", 2400, 3600); },
-  // banking the pot: coins into the enamel plaque, safe at last
-  bank: () => [1568, 2093, 2637].forEach(
-    (f, i) => tone("sine", f, f, 0.32, 0.09, i * 0.08)),
 };

@@ -1,5 +1,6 @@
-/* SLAM LANTERN — brass, parchment and enamel: every UI piece is a painted
-   object in the tavern, never a flat modern widget (style bible). */
+/* 3 DISCARDS RETURN — brass, parchment, enamel and graveyard dirt:
+   every UI piece is a painted object in the tavern, never a flat
+   modern widget (style bible). */
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body { height: 100%; background: #14101f; overflow: hidden;
   font-family: Georgia, "Times New Roman", serif; color: #f5d98b; }
@@ -14,12 +15,12 @@ html, body { height: 100%; background: #14101f; overflow: hidden;
 /* ---- title in the top negative space, never over a face ---- */
 #title-block { position: absolute; top: 14px; left: 0; right: 0; text-align: center;
   z-index: 6; pointer-events: none; }
-#game-title { font-size: 64px; letter-spacing: 6px; font-weight: 900; color: #ffd76a;
+#game-title { font-size: 64px; letter-spacing: 5px; font-weight: 900; color: #ffd76a;
   text-shadow: 0 3px 0 #7a3c08, 0 6px 22px rgba(0,0,0,.85), 0 0 42px rgba(247,174,74,.45); }
 #tagline { font-size: 19px; font-style: italic; color: #f5e3b0;
   text-shadow: 0 2px 8px #000; margin-top: 2px; }
 
-/* ---- enamel life plaques, top corners ---- */
+/* ---- enamel score plaques, top corners ---- */
 #hud { position: absolute; top: 108px; left: 0; right: 0; z-index: 7;
   display: flex; justify-content: space-between; padding: 0 22px; pointer-events: none; }
 .plaque { display: flex; align-items: center; gap: 10px; padding: 7px 16px;
@@ -31,12 +32,12 @@ html, body { height: 100%; background: #14101f; overflow: hidden;
 .plaque .who { font-size: 17px; font-weight: 700; letter-spacing: 1px; }
 .plaque .hp { font-size: 40px; font-weight: 900; line-height: 1; color: #fff3cf;
   text-shadow: 0 2px 0 #6b3a06; min-width: 52px; text-align: center; }
-.pips { display: grid; grid-template-columns: repeat(6, 11px); gap: 3px; }
+.pips { display: grid; grid-template-columns: repeat(7, 11px); gap: 3px; }
 .pips i { width: 11px; height: 11px; border-radius: 50%; background: #ffd76a;
   border: 1px solid #8a5a12; box-shadow: 0 0 6px rgba(255,200,80,.8); }
 .pips i.off { background: #3a2c1c; box-shadow: none; }
 
-/* ---- cards: parchment faces, one huge suit glyph, giant corner number ---- */
+/* ---- cards: parchment faces, one huge suit emblem, giant number ---- */
 .card { position: absolute; width: 118px; height: 166px; border-radius: 13px;
   border: 3px solid #a97c2f; cursor: pointer; user-select: none;
   background: linear-gradient(165deg, #f7ead0, #e8d3a8 60%, #d9bc82);
@@ -49,8 +50,10 @@ html, body { height: 100%; background: #14101f; overflow: hidden;
 .card .glyph svg { width: 100%; height: 100%; }
 .card .suit-name { position: absolute; bottom: 7px; left: 0; right: 0; text-align: center;
   font-size: 14px; font-weight: 700; letter-spacing: 3px; }
+.card .suit-pip { position: absolute; top: 8px; right: 12px; font-size: 24px;
+  color: inherit; opacity: .8; }
 /* Parchment faces like the painted cards in the backdrop; the suit lives
-   in the glyph, number and border colour — warm family, zero style break. */
+   in the emblem, number and border colour — warm family, zero break. */
 .card.star  { color: #c9860a; border-color: #d9a51f; }
 .card.moon  { color: #14708c; border-color: #2a7d9c; }
 .card.leaf  { color: #2e7d32; border-color: #4a8c3a; }
@@ -62,85 +65,118 @@ html, body { height: 100%; background: #14101f; overflow: hidden;
   font-size: 20px; color: #ffd76a; }
 .card.back { background: repeating-linear-gradient(45deg, #3d2566 0 10px, #2c174e 10px 20px);
   border-color: #c9973f; cursor: default; }
-.card.back .glyph { color: #ffd76a; font-size: 56px; inset: 0; }
-.card.flipped { filter: saturate(.25) brightness(.62); }
-.card .dmg { position: absolute; top: -34px; left: 50%; transform: translateX(-50%);
-  font-size: 44px; font-weight: 900; color: #ff5a3c; white-space: nowrap;
-  text-shadow: 0 2px 0 #fff3cf, 0 5px 14px rgba(0,0,0,.8); pointer-events: none; }
+.card.back .glyph { color: #ffd76a; inset: 18px; }
 #player-hand .card { bottom: 26px; transition: transform .16s ease-out, box-shadow .16s; }
 #player-hand .card:hover, #player-hand .card.focused {
   box-shadow: 0 34px 44px rgba(20,8,0,.65), 0 0 30px rgba(255,205,80,.85); }
 #owl-hand .card { width: 74px; height: 104px; top: 168px; cursor: default; }
-#owl-hand .card .glyph { font-size: 38px; }
-#intent { position: absolute; top: 176px; left: 24px; z-index: 30; font-size: 21px;
-  font-weight: 700; background: rgba(28,16,48,.82); border: 2px solid #c9973f;
-  border-radius: 999px; padding: 5px 16px; text-shadow: 0 1px 4px #000; }
 #table-cards .card { cursor: default; }
 
-/* ---- slam juice ---- */
-#shockwave { position: absolute; border: 10px solid rgba(255,205,80,.9); border-radius: 50%;
-  pointer-events: none; opacity: 0; z-index: 5;
-  box-shadow: 0 0 44px rgba(255,190,60,.8), inset 0 0 44px rgba(255,190,60,.5); }
+/* ---- the duel: winner glows, loser is tagged for burial ---- */
+.card.winner { border-color: #ffd76a;
+  box-shadow: 0 14px 30px rgba(20,8,0,.65), 0 0 34px rgba(255,205,80,.9),
+    inset 0 0 0 4px rgba(255,215,106,.45); }
+.card.beaten { filter: saturate(.3) brightness(.66); }
+.duel-tag { position: absolute; bottom: -42px; left: 50%;
+  transform: translateX(-50%); white-space: nowrap; font-size: 19px;
+  font-weight: 900; letter-spacing: 1px; color: #fff3cf;
+  border: 2px solid #ffd76a; border-radius: 999px; padding: 3px 14px;
+  pointer-events: none; box-shadow: 0 8px 20px rgba(0,0,0,.6); }
+.duel-tag.win { background: linear-gradient(160deg, #14655e, #0a3d3a); }
+.duel-tag.bury { background: linear-gradient(160deg, #a4231a, #6e130d); }
+.vs-burst { position: absolute; z-index: 13; width: 150px; height: 150px;
+  display: grid; place-items: center; pointer-events: none;
+  font-size: 58px; font-weight: 900; letter-spacing: 1px; color: #6e130d;
+  background: radial-gradient(circle, #fff3cf 0 34%, #ffd76a 52%, rgba(255,150,40,0) 72%);
+  clip-path: polygon(50% 0, 62% 18%, 82% 6%, 80% 28%, 100% 34%, 86% 50%, 100% 66%,
+    80% 72%, 82% 94%, 62% 82%, 50% 100%, 38% 82%, 18% 94%, 20% 72%, 0 66%,
+    14% 50%, 0 34%, 20% 28%, 18% 6%, 38% 18%);
+  text-shadow: 0 2px 0 #fff3cf; }
+
+/* ---- buried and risen discards: eyes, rage pips, limbs ---- */
+.card .face { position: absolute; inset: 34px 12px 18px; width: calc(100% - 24px);
+  height: calc(100% - 52px); pointer-events: none; }
+.card.grave { cursor: default; filter: saturate(.8) brightness(.94);
+  box-shadow: 0 8px 18px rgba(20,8,0,.6), inset 0 -26px 30px rgba(74,47,22,.55),
+    inset 0 0 0 4px rgba(169,124,47,.25); }
+.card.risen { cursor: default;
+  box-shadow: 0 16px 34px rgba(20,8,0,.7), 0 0 36px rgba(255,90,60,.8),
+    inset 0 -26px 30px rgba(74,47,22,.5), inset 0 0 0 4px rgba(255,120,80,.4);
+  border-color: #ff7a4d; }
+.card .limbs { position: absolute; width: 220px; height: 260px;
+  left: -51px; top: -37px; z-index: -1; pointer-events: none;
+  filter: drop-shadow(0 6px 8px rgba(0,0,0,.6)); }
+#squad-layer { position: absolute; inset: 0; z-index: 40; pointer-events: none; }
+.weight-tag { position: absolute; font-size: 30px; font-weight: 900;
+  white-space: nowrap; color: #fff3cf; background: rgba(28,16,48,.88);
+  border: 2px solid #ffd76a; border-radius: 999px; padding: 2px 18px;
+  pointer-events: none; box-shadow: 0 10px 24px rgba(0,0,0,.65); }
+.squad-tag { transform: translateX(-50%) rotate(-3deg); z-index: 45; }
+.callout { position: absolute; z-index: 47; font-size: 56px; font-weight: 900;
+  transform: rotate(-8deg); pointer-events: none;
+  text-shadow: 0 2px 0 #fff3cf, 0 6px 16px rgba(0,0,0,.85); }
+.callout.good { color: #3fae5a; }
+.callout.bad { color: #ff5a3c; }
+.dirt { position: absolute; z-index: 8; font-size: 22px; color: #b07a3a;
+  pointer-events: none; text-shadow: 0 3px 6px rgba(0,0,0,.7); }
+
+/* ---- graveyard pits: dirt mound, tombstones, squad counter ---- */
+.graveyard { position: absolute; bottom: 148px; width: 300px; height: 162px;
+  z-index: 6; pointer-events: none; }
+#fox-grave { left: 14px; }
+#owl-grave { right: 14px; }
+.graveyard .mound { position: absolute; left: 0; right: 0; bottom: 28px;
+  height: 56px; border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 30%, #6e4a26, #4a2f16 55%, #2e1c0c 100%);
+  border: 3px solid #20130a;
+  box-shadow: inset 0 8px 14px rgba(255,210,150,.25), 0 12px 24px rgba(0,0,0,.65); }
+.graveyard .stones { position: absolute; bottom: 74px; left: 0; right: 0;
+  display: flex; justify-content: center; gap: 26px; }
+.graveyard .stones i { width: 46px; height: 58px; display: grid; place-items: center;
+  font-style: normal; font-size: 14px; font-weight: 900; letter-spacing: 1px;
+  color: #2c2c34; border: 3px solid #55565e; border-bottom: none;
+  border-radius: 23px 23px 4px 4px;
+  background: linear-gradient(165deg, #b9bcc4, #7d7f88 70%, #5c5e66);
+  box-shadow: 0 6px 14px rgba(0,0,0,.6); }
+.graveyard .stones i:nth-child(2) { transform: translateY(-8px) rotate(-3deg); }
+.graveyard .card { transform-origin: 50% 100%; }
+.grave-label { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%);
+  white-space: nowrap; font-size: 16px; font-weight: 900; letter-spacing: 1px;
+  color: #fff3cf; background: rgba(28,16,48,.9); border: 2px solid #c9973f;
+  border-radius: 999px; padding: 4px 16px; box-shadow: 0 8px 20px rgba(0,0,0,.6); }
+.graveyard.armed .grave-label { background: linear-gradient(160deg, #a4231a, #6e130d);
+  border-color: #ffd76a; animation: armed-pulse 1s ease-in-out infinite alternate; }
+@keyframes armed-pulse {
+  from { box-shadow: 0 0 8px rgba(255,90,60,.5); }
+  to { box-shadow: 0 0 26px rgba(255,90,60,1); }
+}
+
+/* ---- left-column evidence: intent, squad meter, revenge log ---- */
+#intent { position: absolute; bottom: 322px; left: 16px; z-index: 30; font-size: 19px;
+  font-weight: 700; background: rgba(28,16,48,.85); border: 2px solid #c9973f;
+  border-radius: 999px; padding: 5px 16px; text-shadow: 0 1px 4px #000;
+  max-width: 430px; }
+#squad-meter { position: absolute; left: 16px; top: 228px; z-index: 7;
+  padding: 9px 18px; background: rgba(28,16,48,.88);
+  border: 2px solid #ffd76a; border-radius: 999px; font-size: 21px;
+  font-weight: 900; letter-spacing: 1px; color: #ffd76a;
+  box-shadow: 0 8px 20px rgba(0,0,0,.6); white-space: nowrap; }
+#revenge-log { position: absolute; left: 16px; top: 284px; z-index: 6;
+  font-size: 16px; font-style: italic; color: #f5e3b0; line-height: 1.45;
+  text-shadow: 0 2px 6px #000; pointer-events: none; max-width: 400px; }
+#hint { position: absolute; bottom: 14px; left: 16px; width: 268px; z-index: 6;
+  text-align: left; font-size: 15px; font-style: italic; color: #f5e3b0;
+  text-shadow: 0 2px 6px #000; pointer-events: none; }
+
+/* ---- banner, combo, flying comedy props ---- */
 #combo-badge { position: absolute; z-index: 45; padding: 10px 22px; border-radius: 14px;
   background: linear-gradient(160deg, #a4231a, #6e130d); border: 3px solid #ffd76a;
   font-size: 34px; font-weight: 900; letter-spacing: 1px; color: #fff3cf;
   box-shadow: 0 12px 30px rgba(0,0,0,.65); opacity: 0; pointer-events: none;
   transform: rotate(-7deg); white-space: nowrap; }
-#banner { position: absolute; top: 166px; left: 0; right: 0; z-index: 44; text-align: center;
-  font-size: 38px; font-weight: 900; letter-spacing: 2px; color: #fff3cf;
+#banner { position: absolute; top: 172px; left: 0; right: 0; z-index: 44; text-align: center;
+  font-size: 34px; font-weight: 900; letter-spacing: 2px; color: #fff3cf;
   text-shadow: 0 3px 0 #7a3c08, 0 8px 26px rgba(0,0,0,.9); pointer-events: none; }
-body[data-scene="cover"] #owl-hand,
-body[data-scene="win"] #table-cards, body[data-scene="win"] #owl-hand,
-body[data-scene="lose"] #table-cards, body[data-scene="lose"] #owl-hand { display: none; }
-body[data-scene="cover"] #counter-ring, body[data-scene="win"] #counter-ring,
-body[data-scene="lose"] #counter-ring { display: none; }
-.feather { position: absolute; z-index: 8; font-size: 30px; pointer-events: none;
-  filter: drop-shadow(0 4px 6px rgba(0,0,0,.6)); }
-.spark { position: absolute; z-index: 8; color: #ffd76a; font-size: 26px;
-  pointer-events: none; text-shadow: 0 0 12px rgba(255,200,80,.95); }
-
-/* ---- brass buttons ---- */
-button { position: absolute; z-index: 10; font-family: inherit; cursor: pointer;
-  font-size: 27px; font-weight: 900; letter-spacing: 2px; color: #fff3cf;
-  padding: 14px 38px; border-radius: 14px; border: 3px solid #ffd76a;
-  background: linear-gradient(165deg, #14655e, #0a3d3a);
-  box-shadow: inset 0 2px 6px rgba(255,240,190,.4), 0 12px 28px rgba(0,0,0,.65); }
-button:hover { filter: brightness(1.18); }
-#start-btn { left: 50%; bottom: 216px; transform: translateX(-50%); }
-#again-btn { left: 50%; bottom: 64px; transform: translateX(-50%); }
-#mute-btn { top: 16px; right: 18px; font-size: 20px; padding: 8px 14px; }
-#hint { position: absolute; bottom: 14px; left: 16px; width: 262px; z-index: 6;
-  text-align: left; font-size: 16px; font-style: italic; color: #f5e3b0;
-  text-shadow: 0 2px 6px #000; pointer-events: none; }
-body[data-scene="win"] #game-title, body[data-scene="lose"] #game-title { font-size: 76px; }
-body[data-scene="lose"] #game-title { color: #b9c8e8; text-shadow: 0 3px 0 #2c3a5e, 0 6px 22px #000; }
-/* counter-suit ring: the rule loop, readable on the table itself */
-#counter-ring { position: absolute; left: 16px; bottom: 150px; z-index: 7;
-  display: flex; align-items: center; gap: 5px; padding: 8px 14px;
-  background: rgba(28,16,48,.85); border: 2px solid #c9973f; border-radius: 999px;
-  font-size: 24px; font-weight: 900; box-shadow: 0 8px 20px rgba(0,0,0,.6); }
-#counter-ring .ring-label { font-size: 14px; letter-spacing: 2px; color: #f5d98b;
-  margin-right: 4px; }
-#counter-ring .ring-node { width: 30px; height: 30px; display: grid; place-items: center;
-  border-radius: 50%; background: #f7ead0; border: 2px solid #a97c2f; }
-#counter-ring .ring-node.star { color: #c9860a; } #counter-ring .ring-node.flame { color: #c23a12; }
-#counter-ring .ring-node.leaf { color: #2e7d32; } #counter-ring .ring-node.moon { color: #14708c; }
-#counter-ring .ring-node.active { background: #ffd76a; border-color: #fff3cf;
-  box-shadow: 0 0 18px rgba(255,205,80,.95); transform: scale(1.18); }
-#counter-ring .ring-arrow { color: #ffd76a; font-size: 20px; }
-.card .dmg.counter { color: #ffd76a; top: auto; bottom: -40px; font-size: 34px; }
-body[data-scene="win"] #backdrop { object-position: 50% 30%; }
-body[data-scene="lose"] #backdrop { object-position: 50% 34%; }
-/* v2 staging: owl face gag unoccluded in mid frame */
-body[data-scene="mid"] #owl-hand { display: none; }
-
-/* ---- v3: domino chain badges, flying comedy props, score plaque ---- */
-.chain-badge { position: absolute; top: -22px; right: -22px; z-index: 3;
-  width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center;
-  font-size: 32px; font-weight: 900; color: #6e130d;
-  background: radial-gradient(circle at 35% 30%, #fff3cf, #ffd76a 60%, #c9860a);
-  border: 3px solid #fff3cf; box-shadow: 0 6px 18px rgba(0,0,0,.65), 0 0 20px rgba(255,205,80,.8);
-  pointer-events: none; }
 .prop { position: absolute; z-index: 46; pointer-events: none;
   filter: drop-shadow(0 8px 10px rgba(0,0,0,.65)); }
 .prop svg { width: 100%; height: auto; display: block; }
@@ -151,62 +187,30 @@ body[data-scene="mid"] #owl-hand { display: none; }
   box-shadow: inset 0 2px 6px rgba(255,230,160,.35), 0 12px 30px rgba(0,0,0,.7);
   text-shadow: 0 2px 0 #6b3a06; }
 body[data-scene="win"] #score-plaque { background: linear-gradient(160deg, #14655e, #0a3d3a); }
-/* win/lose: no hand occluding PLAY AGAIN or the score (v2 flaw) */
+
+/* ---- brass buttons ---- */
+button { position: absolute; z-index: 10; font-family: inherit; cursor: pointer;
+  font-size: 27px; font-weight: 900; letter-spacing: 2px; color: #fff3cf;
+  padding: 14px 38px; border-radius: 14px; border: 3px solid #ffd76a;
+  background: linear-gradient(165deg, #14655e, #0a3d3a);
+  box-shadow: inset 0 2px 6px rgba(255,240,190,.4), 0 12px 28px rgba(0,0,0,.65); }
+button:hover { filter: brightness(1.18); }
+#start-btn { left: 50%; bottom: 212px; transform: translateX(-50%); }
+#again-btn { left: 50%; bottom: 72px; transform: translateX(-50%); }
+#mute-btn { top: 16px; right: 18px; font-size: 20px; padding: 8px 14px; }
+
+/* ---- scene visibility: baked plates carry win/lose, squad carries cover ---- */
+body[data-scene="cover"] #table-cards, body[data-scene="cover"] #owl-hand,
+body[data-scene="mid"] #owl-hand,
+body[data-scene="win"] #table-cards, body[data-scene="win"] #owl-hand,
+body[data-scene="lose"] #table-cards, body[data-scene="lose"] #owl-hand,
 body[data-scene="win"] #player-hand, body[data-scene="lose"] #player-hand,
-body[data-scene="win"] #hint, body[data-scene="lose"] #hint { display: none; }
-body[data-scene="win"] #again-btn, body[data-scene="lose"] #again-btn { bottom: 72px; }
-
-/* ---- v4 DOUBLE SLAM: head-on collision staging ---- */
-.vs-burst { position: absolute; z-index: 48; width: 150px; height: 150px;
-  display: grid; place-items: center; pointer-events: none;
-  font-size: 58px; font-weight: 900; letter-spacing: 1px; color: #6e130d;
-  background: radial-gradient(circle, #fff3cf 0 34%, #ffd76a 52%, rgba(255,150,40,0) 72%);
-  clip-path: polygon(50% 0, 62% 18%, 82% 6%, 80% 28%, 100% 34%, 86% 50%, 100% 66%,
-    80% 72%, 82% 94%, 62% 82%, 50% 100%, 38% 82%, 18% 94%, 20% 72%, 0 66%,
-    14% 50%, 0 34%, 20% 28%, 18% 6%, 38% 18%);
-  text-shadow: 0 2px 0 #fff3cf; }
-.duel-card { z-index: 42; }
-.weight-tag { position: absolute; bottom: -46px; left: 50%; transform: translateX(-50%);
-  font-size: 30px; font-weight: 900; white-space: nowrap; color: #fff3cf;
-  background: rgba(28,16,48,.88); border: 2px solid #ffd76a; border-radius: 999px;
-  padding: 2px 16px; pointer-events: none; }
-
-/* ---- THE THIRD BEAK: exposed chain, growing shadow, bank/stay ---- */
-#beak-shadow { position: absolute; z-index: 4; pointer-events: none;
-  transition: width .6s ease, left .6s ease, top .6s ease, opacity .6s ease;
-  filter: drop-shadow(0 0 3px rgba(255,215,106,.9)) drop-shadow(0 18px 24px rgba(0,0,0,.8)); }
-#beak-shadow svg { width: 100%; height: auto; display: block; }
-.card .suit-pip { position: absolute; top: 8px; right: 12px; font-size: 24px;
-  color: inherit; opacity: .8; }
-.card.eaten { filter: saturate(.3) brightness(.66); }
-.card.exposed { box-shadow: 0 14px 30px rgba(20,8,0,.65),
-  0 0 34px rgba(255,90,60,.85), inset 0 0 0 4px rgba(255,120,80,.45);
-  border-color: #ff7a4d; }
-.exposed-tag { position: absolute; bottom: -40px; left: 50%;
-  transform: translateX(-50%); white-space: nowrap; font-size: 19px;
-  font-weight: 900; letter-spacing: 1px; color: #fff3cf;
-  background: linear-gradient(160deg, #a4231a, #6e130d);
-  border: 2px solid #ffd76a; border-radius: 999px; padding: 3px 14px;
-  pointer-events: none; box-shadow: 0 8px 20px rgba(0,0,0,.6); }
-#pot-meter { position: absolute; left: 16px; bottom: 272px; z-index: 7;
-  padding: 9px 18px; background: rgba(28,16,48,.88);
-  border: 2px solid #ffd76a; border-radius: 999px; font-size: 23px;
-  font-weight: 900; letter-spacing: 1px; color: #ffd76a;
-  box-shadow: 0 8px 20px rgba(0,0,0,.6); white-space: nowrap; }
-#chain-log { position: absolute; left: 16px; bottom: 196px; z-index: 6;
-  font-size: 16px; font-style: italic; color: #f5e3b0; line-height: 1.45;
-  text-shadow: 0 2px 6px #000; pointer-events: none; max-width: 430px; }
-#bank-btn { left: 50%; bottom: 198px; transform: translateX(-108%);
-  background: linear-gradient(165deg, #14655e, #0a3d3a); }
-#stay-btn { left: 50%; bottom: 198px; transform: translateX(8%);
-  background: linear-gradient(165deg, #a4231a, #6e130d); }
-#pass-btn { left: 50%; bottom: 198px; transform: translateX(-50%);
-  background: linear-gradient(165deg, #4b2a7a, #2c174e); font-size: 23px; }
-
-body[data-scene="win"] #pot-meter, body[data-scene="lose"] #pot-meter,
-body[data-scene="win"] #chain-log, body[data-scene="lose"] #chain-log,
-body[data-scene="win"] #beak-shadow, body[data-scene="lose"] #beak-shadow {
-  display: none; }
-.pips { grid-template-columns: repeat(7, 11px); }
-#intent { top: auto; bottom: 332px; left: 16px; font-size: 19px; }
-#banner { top: 172px; font-size: 34px; }
+body[data-scene="win"] #hint, body[data-scene="lose"] #hint,
+body[data-scene="win"] .graveyard, body[data-scene="lose"] .graveyard,
+body[data-scene="win"] #squad-meter, body[data-scene="lose"] #squad-meter,
+body[data-scene="win"] #revenge-log, body[data-scene="lose"] #revenge-log,
+body[data-scene="win"] #intent, body[data-scene="lose"] #intent { display: none; }
+body[data-scene="win"] #game-title, body[data-scene="lose"] #game-title { font-size: 76px; }
+body[data-scene="lose"] #game-title { color: #b9c8e8; text-shadow: 0 3px 0 #2c3a5e, 0 6px 22px #000; }
+body[data-scene="win"] #backdrop { object-position: 50% 30%; }
+body[data-scene="lose"] #backdrop { object-position: 50% 34%; }

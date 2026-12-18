@@ -1,18 +1,12 @@
-// deck.js — THE THIRD BEAK deck: 32 cards, four suits, values 1–8.
-// Every card is a creature on the branch, by value tier:
-//   1–3 CICADA (small, edible) · 4–6 MANTIS (hunter) · 7–8 ORIOLE (the beak)
-// The tier is the rule: a bigger number eats the exposed winner, and the
-// creature grows with the number, so the food chain reads at 320px.
+// deck.js — 3 DISCARDS RETURN deck: 32 cards, four suits, values 1–8.
+// A card is just a card while it lives. Beaten, it goes to its owner's
+// graveyard, grows angry little limbs, and waits for two friends.
 export const SUITS = {
   star:  { glyph: "★", name: "STAR" },
   flame: { glyph: "❋", name: "FLAME" },
   leaf:  { glyph: "✿", name: "LEAF" },
   moon:  { glyph: "☾", name: "MOON" },
 };
-
-export function tierOf(value) {
-  return value <= 3 ? "CICADA" : value <= 6 ? "MANTIS" : "ORIOLE";
-}
 
 // Deterministic shuffle so screenshot scenes and replays agree byte for byte.
 export function seededRandom(seed) {
@@ -33,5 +27,5 @@ export function buildDeck(seed) {
 }
 
 export function cardLabel(card) {
-  return `${tierOf(card.value)} ${card.value}`;
+  return `${SUITS[card.suit].name} ${card.value}`;
 }

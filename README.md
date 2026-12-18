@@ -4,9 +4,11 @@
 
 A card duel where cards are physical heavy objects. Dengdeng the lantern
 fox faces Professor Hoot across a tavern table: slam a card down and its
-shockwave knocks every weaker face-up enemy card flying. Beat his champion
-for 2 damage, flip up to three more cards for +1 each, and watch the owl's
-glasses, bow tie and feathers leave in proportion to the chain.
+shockwave knocks every weaker face-up enemy card flying in domino order
+(1→2→3). Beat his champion for 2 damage, flip up to three more cards for
++1 each — and a full three-card chain is a KNOCKOUT: the victim drops
+their strongest hand card while their glasses, bow tie and feathers leave
+in proportion to the chain, then sheepishly fly back.
 
 - Four suits read by shape and colour — gold ★ STAR, cyan ☾ MOON,
   green 🍃 LEAF, red 🔥 FLAME — in a counter ring worth +4

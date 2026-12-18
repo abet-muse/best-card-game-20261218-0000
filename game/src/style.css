@@ -133,3 +133,40 @@ body[data-scene="win"] #backdrop { object-position: 50% 30%; }
 body[data-scene="lose"] #backdrop { object-position: 50% 34%; }
 /* v2 staging: owl face gag unoccluded in mid frame */
 body[data-scene="mid"] #owl-hand { display: none; }
+
+/* ---- v3: domino chain badges, flying comedy props, score plaque ---- */
+.chain-badge { position: absolute; top: -22px; right: -22px; z-index: 3;
+  width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center;
+  font-size: 32px; font-weight: 900; color: #6e130d;
+  background: radial-gradient(circle at 35% 30%, #fff3cf, #ffd76a 60%, #c9860a);
+  border: 3px solid #fff3cf; box-shadow: 0 6px 18px rgba(0,0,0,.65), 0 0 20px rgba(255,205,80,.8);
+  pointer-events: none; }
+.prop { position: absolute; z-index: 46; pointer-events: none;
+  filter: drop-shadow(0 8px 10px rgba(0,0,0,.65)); }
+.prop svg { width: 100%; height: auto; display: block; }
+#score-plaque { position: absolute; left: 50%; bottom: 168px; transform: translateX(-50%);
+  z-index: 9; padding: 12px 34px; border-radius: 14px; white-space: nowrap;
+  font-size: 38px; font-weight: 900; letter-spacing: 2px; color: #fff3cf;
+  background: linear-gradient(160deg, #4b2a7a, #2c174e); border: 3px solid #ffd76a;
+  box-shadow: inset 0 2px 6px rgba(255,230,160,.35), 0 12px 30px rgba(0,0,0,.7);
+  text-shadow: 0 2px 0 #6b3a06; }
+body[data-scene="win"] #score-plaque { background: linear-gradient(160deg, #14655e, #0a3d3a); }
+/* win/lose: no hand occluding PLAY AGAIN or the score (v2 flaw) */
+body[data-scene="win"] #player-hand, body[data-scene="lose"] #player-hand,
+body[data-scene="win"] #hint, body[data-scene="lose"] #hint { display: none; }
+body[data-scene="win"] #again-btn, body[data-scene="lose"] #again-btn { bottom: 72px; }
+
+/* ---- v4 DOUBLE SLAM: head-on collision staging ---- */
+.vs-burst { position: absolute; z-index: 48; width: 150px; height: 150px;
+  display: grid; place-items: center; pointer-events: none;
+  font-size: 58px; font-weight: 900; letter-spacing: 1px; color: #6e130d;
+  background: radial-gradient(circle, #fff3cf 0 34%, #ffd76a 52%, rgba(255,150,40,0) 72%);
+  clip-path: polygon(50% 0, 62% 18%, 82% 6%, 80% 28%, 100% 34%, 86% 50%, 100% 66%,
+    80% 72%, 82% 94%, 62% 82%, 50% 100%, 38% 82%, 18% 94%, 20% 72%, 0 66%,
+    14% 50%, 0 34%, 20% 28%, 18% 6%, 38% 18%);
+  text-shadow: 0 2px 0 #fff3cf; }
+.duel-card { z-index: 42; }
+.weight-tag { position: absolute; bottom: -46px; left: 50%; transform: translateX(-50%);
+  font-size: 30px; font-weight: 900; white-space: nowrap; color: #fff3cf;
+  background: rgba(28,16,48,.88); border: 2px solid #ffd76a; border-radius: 999px;
+  padding: 2px 16px; pointer-events: none; }

@@ -17,11 +17,37 @@ export function resolveSlamChain(slammed, tableCards) {
   // The shockwave flips every enemy table card strictly lighter than the
   // slammed card's raw value; an equal-weight card shudders and survives —
   // that survivor is how the rule reads in a screenshot.
-  const flipped = tableCards.filter((c) => c.value < slammed.value);
+  // Domino order: the lightest card flies first, each landing card's
+  // shockwave knocks the next-heavier one — a visible 1→2→3 chain,
+  // not three simultaneous flips.
+  const flipped = tableCards.filter((c) => c.value < slammed.value)
+    .sort((a, b) => a.value - b.value);
   const survivors = tableCards.filter((c) => c.value >= slammed.value);
   const flipDamage = Math.min(MAX_FLIP_DAMAGE, flipped.length);
   const damage = (winsTrick ? WIN_DAMAGE : 0) + flipDamage;
-  return { champion, winsTrick, flipped, survivors, flipDamage, damage };
+  // Knockout: a full 3-card domino chain bowls the victim over and they
+  // drop their strongest hand card — the gag has a mechanical price,
+  // so hunting the third flip is a real decision, not just +1 damage.
+  const knockout = flipped.length >= 3;
+  return { champion, winsTrick, flipped, survivors, flipDamage, damage, knockout };
+}
+
+// DOUBLE SLAM (v4 core-loop change): nobody takes turns. Both duelists
+// secretly pick a card and slam at the SAME instant — the two heavy
+// cards collide head-on in mid-table. Counter suit fights +4 heavier;
+// the lighter card is smashed off the table and the winner's shockwave
+// then flips the loser's weaker table cards (resolveSlamChain). A dead
+// tie bounces both cards back and both duelists take 1. The decision is
+// no longer "which card beats the champion" but "what is he hiding" —
+// Hoot telegraphs his suit, never his value, so every pick is a bluff
+// read: counter his suit cheap, or spend heavy and eat the counter.
+export function resolveDuel(foxCard, owlCard) {
+  const foxWeight = effectiveValue(foxCard, owlCard);
+  const owlWeight = effectiveValue(owlCard, foxCard);
+  const winner = foxWeight > owlWeight ? "fox"
+    : owlWeight > foxWeight ? "owl" : "tie";
+  return { winner, foxWeight, owlWeight,
+           margin: Math.abs(foxWeight - owlWeight) };
 }
 
 // 0 = smug hum, 1 = startled (glasses tilt), 2 = feathers + glasses fly,

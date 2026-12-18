@@ -103,7 +103,7 @@ export function showCombo(damage, flips) {
   const el = $("combo-badge");
   el.textContent = flips > 0
     ? `COMBO ×${damage} DAMAGE!` : `${damage} DAMAGE`;
-  el.style.left = "742px"; el.style.top = "248px";
+  el.style.left = "768px"; el.style.top = "186px";
   el.style.opacity = "1";
 }
 export function hideCombo() { $("combo-badge").style.opacity = "0"; }

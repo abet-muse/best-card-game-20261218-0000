@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SLAM LANTERN — a card duel with heavy cards</title>
+<title>THE THIRD BEAK — the winner stays exposed</title>
 <link rel="stylesheet" href="src/style.css">
 </head>
 <body>
@@ -11,31 +11,28 @@
   <img id="backdrop" alt="">
   <div id="world">
     <div id="title-block">
-      <h1 id="game-title">SLAM&nbsp;LANTERN</h1>
-      <p id="tagline">Cards are heavy here. Slam one down — the shockwave flips the owl's weaker cards.</p>
+      <h1 id="game-title">THE THIRD BEAK</h1>
+      <p id="tagline">The mantis catches the cicada — but the winner stays on the branch, and a bigger beak is always watching.</p>
     </div>
     <div id="hud">
-      <div class="plaque teal" id="fox-plaque"><span class="who">★ DENGDENG</span><span class="hp" id="fox-hp">12</span><span class="pips" id="fox-pips"></span></div>
-      <div class="plaque purple" id="owl-plaque"><span class="who">PROF. HOOT ☾</span><span class="hp" id="owl-hp">10</span><span class="pips" id="owl-pips"></span></div>
+      <div class="plaque teal" id="fox-plaque"><span class="who">★ DENGDENG</span><span class="hp" id="fox-hp">6</span><span class="pips" id="fox-pips"></span></div>
+      <div class="plaque purple" id="owl-plaque"><span class="who">PROF. HOOT ☾</span><span class="hp" id="owl-hp">5</span><span class="pips" id="owl-pips"></span></div>
     </div>
     <div id="owl-hand" aria-label="Opponent hand"></div>
-    <div id="intent" title="The owl telegraphs its next suit"></div>
+    <div id="intent" title="Whether a bigger beak stirs in Hoot's hand"></div>
+    <div id="beak-shadow" aria-hidden="true"><svg viewBox="0 0 400 300"><path stroke="#ffd76a" stroke-width="3" d="M138 212 L262 96 C292 42 362 28 392 74 C416 112 398 164 350 188 L394 254 L298 224 C238 244 178 240 138 212 Z" fill="#0a0614"/><path d="M286 108 C322 96 356 112 362 146 C330 162 296 148 286 108 Z" fill="#1d1233"/><circle cx="332" cy="78" r="10" fill="#ffd76a"/></svg></div>
     <div id="table-cards"></div>
-    <div id="shockwave"></div>
     <div id="combo-badge"></div>
-    <div id="counter-ring" title="Counter ring: each suit beats the next for +4">
-      <span class="ring-label">COUNTER +4</span>
-      <span class="ring-node star" data-suit="star">★</span><span class="ring-arrow">›</span>
-      <span class="ring-node flame" data-suit="flame">❋</span><span class="ring-arrow">›</span>
-      <span class="ring-node leaf" data-suit="leaf">✿</span><span class="ring-arrow">›</span>
-      <span class="ring-node moon" data-suit="moon">☾</span><span class="ring-arrow">›</span>
-      <span class="ring-node star" data-suit="star">★</span>
-    </div>
+    <div id="pot-meter">POT 0 · first to bank 21</div>
+    <div id="chain-log"></div>
     <div id="banner"></div>
     <div id="score-plaque" hidden></div>
     <div id="player-hand" aria-label="Your hand"></div>
-    <div id="hint">DOUBLE SLAM: you both slam at once! Pick a card — it collides head-on with Hoot's hidden card. Counter suit +4 wins the crash; winner's shockwave flips weaker table cards. He shows his suit, never his value…</div>
-    <button id="start-btn">▶ &nbsp;START THE DUEL</button>
+    <div id="hint">32 cards · 3 beaks deep · first to bank 21. Winner stays EXPOSED — a bigger card counter-eats it and steals the pot (1→3→6→10). Bank, or dare the shadow. Unchallenged: pot+1.</div>
+    <button id="bank-btn" hidden>BANK +3</button>
+    <button id="stay-btn" hidden>STAY EXPOSED</button>
+    <button id="pass-btn" hidden>LET HIM BANK</button>
+    <button id="start-btn">▶ &nbsp;START THE HUNT</button>
     <button id="again-btn" hidden>↻ &nbsp;PLAY AGAIN</button>
     <button id="mute-btn" title="Mute (M)">🔊</button>
   </div>

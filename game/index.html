@@ -3,37 +3,52 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>3 DISCARDS RETURN — every beaten card comes back angry</title>
+<title>LOAN SHARK DECK — every point you win is borrowed</title>
 <link rel="stylesheet" href="src/style.css">
 </head>
 <body>
 <div id="stage">
-  <img id="backdrop" alt="">
+  <img id="scene-a" class="scene-img" src="assets/choice.webp" alt="">
+  <img id="scene-b" class="scene-img" alt="">
+  <div id="vignette"></div>
   <div id="world">
     <div id="title-block">
-      <h1 id="game-title">3 DISCARDS RETURN</h1>
-      <p id="tagline">Every card you beat digs in, grows angry, and comes back with two friends.</p>
+      <h1>LOAN SHARK DECK</h1>
+      <p>EVERY POINT YOU WIN IS BORROWED</p>
     </div>
-    <div id="hud">
-      <div class="plaque teal" id="fox-plaque"><span class="who">★ DENGDENG</span><span class="hp" id="fox-hp">8</span><span class="pips" id="fox-pips"></span></div>
-      <div class="plaque purple" id="owl-plaque"><span class="who">PROF. HOOT ☾</span><span class="hp" id="owl-hp">10</span><span class="pips" id="owl-pips"></span></div>
+    <div id="score">YOU <span id="you">8</span> · HOOT <span id="hoot">9</span> · FIRST TO 21</div>
+    <div id="banner">DEBT 4 — THE FIN IS CIRCLING</div>
+    <div id="ious" aria-label="Your IOUs"></div>
+    <div id="fins" aria-hidden="true"></div>
+    <div id="stamp" hidden></div>
+    <div id="fx-layer" aria-hidden="true"></div>
+
+    <div id="panel">
+      <div id="meter-row">
+        <div id="debt-label">DEBT 4 · CIRCLING</div>
+        <div class="seg" id="seg1"><span>0–3 FAR</span></div>
+        <div class="seg" id="seg2"><span>4–7 CIRCLING</span></div>
+        <div class="seg" id="seg3"><span>8+ JAWS OPEN</span></div>
+        <div id="debt-n">IOU 4</div>
+      </div>
+      <div id="log">You already owe the shark <b>4</b> (due in 3 tricks). Win a trick and the points are <b>borrowed</b> — bigger card, bigger loan, sooner due. Lose on purpose to repay 3. An expired IOU is collected by bite: −(IOU+2) and your best card eaten.</div>
+      <div id="table">
+        <div id="lead-wrap">
+          <div id="lead-label">HOOT LEADS</div>
+          <div id="lead"></div>
+          <div id="intent" title="Suit of Hoot's next lead"></div>
+        </div>
+        <div id="hand" aria-label="Your hand"></div>
+      </div>
+      <div id="rules">Cards 1–5 · STAR&gt;FLAME&gt;LEAF&gt;MOON&gt;STAR +4 · win small +2 due 5 · mid +3 due 4 · big +5 due 3 · lose = repay 3, Hoot +3 · debt 8+ = +1 interest/trick · M/R mute/restart</div>
     </div>
-    <div id="owl-hand" aria-label="Opponent hand"></div>
-    <div id="intent" title="What is stirring in the graveyards"></div>
-    <div id="table-cards"></div>
-    <div id="squad-layer"></div>
-    <div id="fox-grave" class="graveyard fox"></div>
-    <div id="owl-grave" class="graveyard owl"></div>
-    <div id="combo-badge"></div>
-    <div id="squad-meter">32 cards · 3 discards rise · first to 21</div>
-    <div id="revenge-log"></div>
-    <div id="banner"></div>
-    <div id="score-plaque" hidden></div>
-    <div id="player-hand" aria-label="Your hand"></div>
-    <div id="hint">Win a trick +3 — but the beaten card buries itself in its owner's graveyard, +1 rage, growing every trick. At 3 discards the squad rises and STEALS points. Lose little cards on purpose to set the trap.</div>
-    <button id="start-btn">▶ &nbsp;DIG IN</button>
-    <button id="again-btn" hidden>↻ &nbsp;PLAY AGAIN</button>
-    <button id="mute-btn" title="Mute (M)">🔊</button>
+
+    <div id="end-plaque" hidden>
+      <div id="end-title"></div>
+      <div id="end-stats"></div>
+      <button id="again-btn">BORROW AGAIN</button>
+    </div>
+    <button id="mute-btn" title="Mute (M)">SOUND ON</button>
   </div>
 </div>
 <script type="module" src="src/main.js"></script>

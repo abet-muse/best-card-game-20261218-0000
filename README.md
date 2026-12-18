@@ -2,21 +2,26 @@
 
 # SLAM LANTERN
 
-A card duel where cards are physical heavy objects. Dengdeng the lantern
-fox faces Professor Hoot across a tavern table: slam a card down and its
-shockwave knocks every weaker face-up enemy card flying in domino order
-(1→2→3). Beat his champion for 2 damage, flip up to three more cards for
-+1 each — and a full three-card chain is a KNOCKOUT: the victim drops
-their strongest hand card while their glasses, bow tie and feathers leave
-in proportion to the chain, then sheepishly fly back.
+A card duel where cards are physical heavy objects — and nobody takes
+turns. Dengdeng the lantern fox and Professor Hoot secretly pick a card
+and DOUBLE SLAM at the same instant: the two heavy cards collide head-on
+in mid-table, counter suit fighting +4 heavier. The lighter card is
+smashed off the table; the winner's shockwave knocks every weaker
+face-up enemy card flying in domino order (1→2→3), +1 damage each — and
+a full three-card chain is a KNOCKOUT: the victim drops their strongest
+hand card while their glasses, bow tie and feathers leave in proportion
+to the chain, then sheepishly fly back. Hoot telegraphs his suit, never
+his value, so every pick is a bluff read: counter him cheap, or spend
+heavy and eat the counter.
 
 - Four suits read by shape and colour — gold ★ STAR, cyan ☾ MOON,
   green 🍃 LEAF, red 🔥 FLAME — in a counter ring worth +4
   (★ beats 🔥 beats 🍃 beats ☾ beats ★), values 1–8, giant corner numbers
 - Mid-game opening: you start at 12 life, Hoot at 10, his weak cards
   already on the table — the first slam is a real decision
-- Readable opponent: Hoot telegraphs his next suit, counters your
-  champion, and spends heavy cards when they flip two or more
+- Simultaneous bluffing: Hoot telegraphs his suit but hides his value,
+  commits blind like you, and showboats with his second-best card while
+  healthy — the opening a good read punishes
 - Comedy is mechanism-driven: flips 1/2/3+ startle him, burst his
   feathers and glasses, then spiral-eye him flat under the lantern
 - Deterministic slam timeline (windup, flight, impact, 160ms flip

@@ -101,9 +101,11 @@ export function showBanner(text) { $("banner").textContent = text; }
 
 export function showCombo(damage, flips) {
   const el = $("combo-badge");
-  el.textContent = flips > 0
-    ? `COMBO ×${damage} DAMAGE!` : `${damage} DAMAGE`;
-  el.style.left = "768px"; el.style.top = "186px";
+  el.textContent = flips >= 3
+    ? `COMBO ×${damage} · KNOCKOUT!`
+    : flips > 0 ? `COMBO ×${damage} DAMAGE!` : `${damage} DAMAGE`;
+  // left of the owl's face — the gag stays unoccluded (v2 lesson)
+  el.style.left = "512px"; el.style.top = "234px";
   el.style.opacity = "1";
 }
 export function hideCombo() { $("combo-badge").style.opacity = "0"; }

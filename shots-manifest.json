@@ -1,7 +1,7 @@
 [
   {
     "name": "1-cover.jpg",
-    "bytes": 194700,
+    "bytes": 204135,
     "format": "jpeg",
     "width": 1280,
     "height": 800,
@@ -9,7 +9,7 @@
   },
   {
     "name": "2-slam-chain.jpg",
-    "bytes": 217683,
+    "bytes": 212914,
     "format": "jpeg",
     "width": 1280,
     "height": 800,
@@ -17,7 +17,7 @@
   },
   {
     "name": "3-victory.jpg",
-    "bytes": 164512,
+    "bytes": 165814,
     "format": "jpeg",
     "width": 1280,
     "height": 800,
@@ -25,7 +25,7 @@
   },
   {
     "name": "4-defeated.jpg",
-    "bytes": 123943,
+    "bytes": 126371,
     "format": "jpeg",
     "width": 1280,
     "height": 800,

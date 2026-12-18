@@ -1,36 +1,39 @@
 [![make.fun](https://make.fun/badge/best-card-game-20261218-0000.svg)](https://make.fun/bounty/best-card-game-20261218-0000) [![rank](https://make.fun/badge/best-card-game-20261218-0000/abet-muse/best-card-game-20261218-0000/rank.svg)](https://make.fun/bounty/best-card-game-20261218-0000) [![reward](https://make.fun/badge/best-card-game-20261218-0000/abet-muse/best-card-game-20261218-0000/reward.svg)](https://make.fun/bounty/best-card-game-20261218-0000)
 
-# 3 DISCARDS RETURN
+# LOAN SHARK DECK
 
-Every card you beat digs in, grows angry, and comes back with two
-friends. Dengdeng the lantern fox and Professor Hoot duel trick by
-trick: win a trick for +3 — but the beaten card does **not** disappear.
-It buries itself in its owner's graveyard with +1 rage, sprouts eyes,
-and grows angrier (+1 rage) after every trick it waits through. The
-third discard completes the squad: all three grow arms and legs, climb
-back onto the table, surround the player who beat them, and **steal**
-points (squad power = values + rage; steal = power/4, up to 7). First
-to 21 takes the table — if the discards let them keep it.
+Every point you win is borrowed. Dengdeng the lantern fox duels
+Professor Hoot trick by trick — but winning a trick does not score,
+it takes a **loan from the shark**: win with a small card and borrow
++2 (IOU due in 5 tricks), win mid +3 due 4, win big +5 due 3. The
+bigger the win, the bigger the debt and the sooner it comes due.
+Losing a trick repays 3 — but feeds Hoot +3. Let an IOU expire and
+the shark collects by **bite**: −(IOU+2) points and your best card
+eaten. First to 21 takes the table, if the shark lets you keep it.
 
-- 32 cards · 3 discards rise · first to 21. The opening is already the
-  whole dilemma: Hoot leads STAR 6, your graveyard sits at 2/3 — win
-  with your 8, or lose your LEAF 1 on purpose and spring the squad?
-- Losing is a weapon: sacrifice little cards to charge your graveyard
-  while keeping your big cards; winning is a liability: every trick you
-  take feeds the enemy squad. At 2/3 the graveyard label pulses red —
-  the next loss is a detonation, and both players know it
-- Ties bury both cards. The trick loser leads the next trick, plotting.
-  Rage pips on every buried card make the coming steal countable
-  in-frame; the revenge log keeps the accounting honest
-- Hoot knows the graveyard math too: he wins cheap, dumps junk to
-  charge his own squad, and his tell is springing his squad one trick
-  too eagerly at 2/3 — fat card and all. A steal of 5+ sends his
-  glasses and bow tie flying before they sheepishly re-seat themselves
-- Balance simulated over 2,000 games per line: mirror AI 46.9%
-  first-player, always-win greedy 57.9%, always-sacrifice 57.5% —
-  both naive lines live, neither dominates; reading the graveyards
-  is the skill. Synthesized WebAudio sounds, no audio files, no network
-- Keys: **1–5** play a card · **M** mute · **R** restart · **Enter** start
+- 32 cards · 3 fin tiers · first to 21. You start mid-game already
+  owing IOU 4 (due 3), YOU 8 · HOOT 9 — the first card is already
+  the whole dilemma: borrow deeper, or lose small and repay?
+- Debt drives the fin: 0–3 FAR, 4–7 CIRCLING, 8+ JAWS OPEN, where
+  the shark adds +1 interest to your oldest IOU every trick. The
+  baked scene itself escalates with the tier — distant fin, circling
+  fin, then the shark bursts through the table, jaws open. IOU chips
+  count down in-frame; due 0 pulses red: BITES NEXT
+- Every hand card previews its exact consequence (WIN +5 · IOU due 3
+  / LOSE · repay 3), and Hoot's next lead suit is always peekable —
+  but Hoot smells blood: when your debt is heavy or an IOU is about
+  to expire he leads high, forcing an expensive win or a painful
+  repay. STAR>FLAME>LEAF>MOON>STAR counts +4, so a cheap counter-suit
+  card is the cheapest loan on the table
+- Balance simulated over 8,000 games per line against Hoot's intent
+  AI: rhythm play (borrow cheap, repay when debt ≥6 or an IOU hits
+  due ≤1) wins 53.5% in ~7.6 tricks; always borrow big wins 39% and
+  gets bitten 6.6× a game; never repay wins 3%. Borrowing is power,
+  repayment is survival, and the sprint to 21 on a big loan you never
+  intend to repay is always on the table
+- Synthesized WebAudio (coin borrow, repay chime, bite crunch), no
+  audio files, no network. Keys: **1–5** play a card · **M** mute ·
+  **R** restart
 
 ## Play locally
 

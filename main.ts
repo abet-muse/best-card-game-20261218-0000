@@ -1,4 +1,4 @@
-// 3 DISCARDS RETURN — hand-in program (program/v1).
+// LOAN SHARK DECK — hand-in program (program/v1).
 // The playable game is the static bundle under game/; this program
 // delivers it: copy game/ and screenshots/ into the output directory
 // exactly as they sit in the repository, then write dossier.json with

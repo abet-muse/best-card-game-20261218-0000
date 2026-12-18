@@ -1,31 +1,31 @@
 [
   {
     "name": "1-cover.jpg",
-    "bytes": 221918,
+    "bytes": 252881,
     "format": "jpeg",
     "width": 1280,
     "height": 800,
     "quality": 82
   },
   {
-    "name": "2-revenge.jpg",
-    "bytes": 233316,
+    "name": "2-choice.jpg",
+    "bytes": 214851,
     "format": "jpeg",
     "width": 1280,
     "height": 800,
     "quality": 82
   },
   {
-    "name": "3-victory.jpg",
-    "bytes": 178411,
+    "name": "3-bitten.jpg",
+    "bytes": 213054,
     "format": "jpeg",
     "width": 1280,
     "height": 800,
     "quality": 82
   },
   {
-    "name": "4-defeated.jpg",
-    "bytes": 139137,
+    "name": "4-victory.jpg",
+    "bytes": 189277,
     "format": "jpeg",
     "width": 1280,
     "height": 800,

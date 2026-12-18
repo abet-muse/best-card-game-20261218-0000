@@ -1,216 +1,77 @@
-/* 3 DISCARDS RETURN — brass, parchment, enamel and graveyard dirt:
-   every UI piece is a painted object in the tavern, never a flat
-   modern widget (style bible). */
-* { box-sizing: border-box; margin: 0; padding: 0; }
-html, body { height: 100%; background: #14101f; overflow: hidden;
-  font-family: Georgia, "Times New Roman", serif; color: #f5d98b; }
-#stage { position: relative; width: 1280px; height: 800px; margin: 0 auto;
-  overflow: hidden; background: #1a1626; }
-#backdrop { position: absolute; inset: 0; width: 100%; height: 100%;
-  object-fit: cover; object-position: 50% 42%; }
-#world { position: absolute; inset: 0; will-change: transform; }
-#world::after { content: ""; position: absolute; inset: 0; pointer-events: none;
-  background: radial-gradient(ellipse at 50% 42%, transparent 55%, rgba(10,6,18,.55) 100%); }
-
-/* ---- title in the top negative space, never over a face ---- */
-#title-block { position: absolute; top: 14px; left: 0; right: 0; text-align: center;
-  z-index: 6; pointer-events: none; }
-#game-title { font-size: 64px; letter-spacing: 5px; font-weight: 900; color: #ffd76a;
-  text-shadow: 0 3px 0 #7a3c08, 0 6px 22px rgba(0,0,0,.85), 0 0 42px rgba(247,174,74,.45); }
-#tagline { font-size: 19px; font-style: italic; color: #f5e3b0;
-  text-shadow: 0 2px 8px #000; margin-top: 2px; }
-
-/* ---- enamel score plaques, top corners ---- */
-#hud { position: absolute; top: 108px; left: 0; right: 0; z-index: 7;
-  display: flex; justify-content: space-between; padding: 0 22px; pointer-events: none; }
-.plaque { display: flex; align-items: center; gap: 10px; padding: 7px 16px;
-  border-radius: 12px; border: 3px solid #c9973f;
-  box-shadow: inset 0 2px 6px rgba(255,230,160,.35), inset 0 -6px 10px rgba(0,0,0,.45),
-    0 6px 16px rgba(0,0,0,.6); }
-.plaque.teal { background: linear-gradient(160deg, #14655e, #0a3d3a); }
-.plaque.purple { background: linear-gradient(160deg, #4b2a7a, #2c174e); }
-.plaque .who { font-size: 17px; font-weight: 700; letter-spacing: 1px; }
-.plaque .hp { font-size: 40px; font-weight: 900; line-height: 1; color: #fff3cf;
-  text-shadow: 0 2px 0 #6b3a06; min-width: 52px; text-align: center; }
-.pips { display: grid; grid-template-columns: repeat(7, 11px); gap: 3px; }
-.pips i { width: 11px; height: 11px; border-radius: 50%; background: #ffd76a;
-  border: 1px solid #8a5a12; box-shadow: 0 0 6px rgba(255,200,80,.8); }
-.pips i.off { background: #3a2c1c; box-shadow: none; }
-
-/* ---- cards: parchment faces, one huge suit emblem, giant number ---- */
-.card { position: absolute; width: 118px; height: 166px; border-radius: 13px;
-  border: 3px solid #a97c2f; cursor: pointer; user-select: none;
-  background: linear-gradient(165deg, #f7ead0, #e8d3a8 60%, #d9bc82);
-  box-shadow: 0 10px 22px rgba(20,8,0,.55), inset 0 0 0 4px rgba(169,124,47,.25);
-  transform-origin: 50% 90%; will-change: transform; }
-.card .num { position: absolute; top: 4px; left: 10px; font-size: 46px; font-weight: 900;
-  line-height: 1; text-shadow: 0 2px 0 rgba(255,250,230,.7); }
-.card .glyph { position: absolute; inset: 38px 18px 26px; display: grid; place-items: center;
-  filter: drop-shadow(0 4px 5px rgba(60,30,0,.45)); }
-.card .glyph svg { width: 100%; height: 100%; }
-.card .suit-name { position: absolute; bottom: 7px; left: 0; right: 0; text-align: center;
-  font-size: 14px; font-weight: 700; letter-spacing: 3px; }
-.card .suit-pip { position: absolute; top: 8px; right: 12px; font-size: 24px;
-  color: inherit; opacity: .8; }
-/* Parchment faces like the painted cards in the backdrop; the suit lives
-   in the emblem, number and border colour — warm family, zero break. */
-.card.star  { color: #c9860a; border-color: #d9a51f; }
-.card.moon  { color: #14708c; border-color: #2a7d9c; }
-.card.leaf  { color: #2e7d32; border-color: #4a8c3a; }
-.card.flame { color: #c23a12; border-color: #b5502a; }
-.card .num { color: inherit; }
-.card.rare { border-color: #ffd76a; box-shadow: 0 10px 26px rgba(20,8,0,.6),
-  0 0 22px rgba(255,205,80,.75), inset 0 0 0 4px rgba(255,215,106,.4); }
-.card.rare::after { content: "◆"; position: absolute; top: 6px; right: 10px;
-  font-size: 20px; color: #ffd76a; }
-.card.back { background: repeating-linear-gradient(45deg, #3d2566 0 10px, #2c174e 10px 20px);
-  border-color: #c9973f; cursor: default; }
-.card.back .glyph { color: #ffd76a; inset: 18px; }
-#player-hand .card { bottom: 26px; transition: transform .16s ease-out, box-shadow .16s; }
-#player-hand .card:hover, #player-hand .card.focused {
-  box-shadow: 0 34px 44px rgba(20,8,0,.65), 0 0 30px rgba(255,205,80,.85); }
-#owl-hand .card { width: 74px; height: 104px; top: 168px; cursor: default; }
-#table-cards .card { cursor: default; }
-
-/* ---- the duel: winner glows, loser is tagged for burial ---- */
-.card.winner { border-color: #ffd76a;
-  box-shadow: 0 14px 30px rgba(20,8,0,.65), 0 0 34px rgba(255,205,80,.9),
-    inset 0 0 0 4px rgba(255,215,106,.45); }
-.card.beaten { filter: saturate(.3) brightness(.66); }
-.duel-tag { position: absolute; bottom: -42px; left: 50%;
-  transform: translateX(-50%); white-space: nowrap; font-size: 19px;
-  font-weight: 900; letter-spacing: 1px; color: #fff3cf;
-  border: 2px solid #ffd76a; border-radius: 999px; padding: 3px 14px;
-  pointer-events: none; box-shadow: 0 8px 20px rgba(0,0,0,.6); }
-.duel-tag.win { background: linear-gradient(160deg, #14655e, #0a3d3a); }
-.duel-tag.bury { background: linear-gradient(160deg, #a4231a, #6e130d); }
-.vs-burst { position: absolute; z-index: 13; width: 150px; height: 150px;
-  display: grid; place-items: center; pointer-events: none;
-  font-size: 58px; font-weight: 900; letter-spacing: 1px; color: #6e130d;
-  background: radial-gradient(circle, #fff3cf 0 34%, #ffd76a 52%, rgba(255,150,40,0) 72%);
-  clip-path: polygon(50% 0, 62% 18%, 82% 6%, 80% 28%, 100% 34%, 86% 50%, 100% 66%,
-    80% 72%, 82% 94%, 62% 82%, 50% 100%, 38% 82%, 18% 94%, 20% 72%, 0 66%,
-    14% 50%, 0 34%, 20% 28%, 18% 6%, 38% 18%);
-  text-shadow: 0 2px 0 #fff3cf; }
-
-/* ---- buried and risen discards: eyes, rage pips, limbs ---- */
-.card .face { position: absolute; inset: 34px 12px 18px; width: calc(100% - 24px);
-  height: calc(100% - 52px); pointer-events: none; }
-.card.grave { cursor: default; filter: saturate(.8) brightness(.94);
-  box-shadow: 0 8px 18px rgba(20,8,0,.6), inset 0 -26px 30px rgba(74,47,22,.55),
-    inset 0 0 0 4px rgba(169,124,47,.25); }
-.card.risen { cursor: default;
-  box-shadow: 0 16px 34px rgba(20,8,0,.7), 0 0 36px rgba(255,90,60,.8),
-    inset 0 -26px 30px rgba(74,47,22,.5), inset 0 0 0 4px rgba(255,120,80,.4);
-  border-color: #ff7a4d; }
-.card .limbs { position: absolute; width: 220px; height: 260px;
-  left: -51px; top: -37px; z-index: -1; pointer-events: none;
-  filter: drop-shadow(0 6px 8px rgba(0,0,0,.6)); }
-#squad-layer { position: absolute; inset: 0; z-index: 40; pointer-events: none; }
-.weight-tag { position: absolute; font-size: 30px; font-weight: 900;
-  white-space: nowrap; color: #fff3cf; background: rgba(28,16,48,.88);
-  border: 2px solid #ffd76a; border-radius: 999px; padding: 2px 18px;
-  pointer-events: none; box-shadow: 0 10px 24px rgba(0,0,0,.65); }
-.squad-tag { transform: translateX(-50%) rotate(-3deg); z-index: 45; }
-.callout { position: absolute; z-index: 47; font-size: 56px; font-weight: 900;
-  transform: rotate(-8deg); pointer-events: none;
-  text-shadow: 0 2px 0 #fff3cf, 0 6px 16px rgba(0,0,0,.85); }
-.callout.good { color: #3fae5a; }
-.callout.bad { color: #ff5a3c; }
-.dirt { position: absolute; z-index: 8; font-size: 22px; color: #b07a3a;
-  pointer-events: none; text-shadow: 0 3px 6px rgba(0,0,0,.7); }
-
-/* ---- graveyard pits: dirt mound, tombstones, squad counter ---- */
-.graveyard { position: absolute; bottom: 148px; width: 300px; height: 162px;
-  z-index: 6; pointer-events: none; }
-#fox-grave { left: 14px; }
-#owl-grave { right: 14px; }
-.graveyard .mound { position: absolute; left: 0; right: 0; bottom: 28px;
-  height: 56px; border-radius: 50%;
-  background: radial-gradient(ellipse at 50% 30%, #6e4a26, #4a2f16 55%, #2e1c0c 100%);
-  border: 3px solid #20130a;
-  box-shadow: inset 0 8px 14px rgba(255,210,150,.25), 0 12px 24px rgba(0,0,0,.65); }
-.graveyard .stones { position: absolute; bottom: 74px; left: 0; right: 0;
-  display: flex; justify-content: center; gap: 26px; }
-.graveyard .stones i { width: 46px; height: 58px; display: grid; place-items: center;
-  font-style: normal; font-size: 14px; font-weight: 900; letter-spacing: 1px;
-  color: #2c2c34; border: 3px solid #55565e; border-bottom: none;
-  border-radius: 23px 23px 4px 4px;
-  background: linear-gradient(165deg, #b9bcc4, #7d7f88 70%, #5c5e66);
-  box-shadow: 0 6px 14px rgba(0,0,0,.6); }
-.graveyard .stones i:nth-child(2) { transform: translateY(-8px) rotate(-3deg); }
-.graveyard .card { transform-origin: 50% 100%; }
-.grave-label { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%);
-  white-space: nowrap; font-size: 16px; font-weight: 900; letter-spacing: 1px;
-  color: #fff3cf; background: rgba(28,16,48,.9); border: 2px solid #c9973f;
-  border-radius: 999px; padding: 4px 16px; box-shadow: 0 8px 20px rgba(0,0,0,.6); }
-.graveyard.armed .grave-label { background: linear-gradient(160deg, #a4231a, #6e130d);
-  border-color: #ffd76a; animation: armed-pulse 1s ease-in-out infinite alternate; }
-@keyframes armed-pulse {
-  from { box-shadow: 0 0 8px rgba(255,90,60,.5); }
-  to { box-shadow: 0 0 26px rgba(255,90,60,1); }
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:#0a1220;color:#fff4d6;font-family:Georgia,'Times New Roman',serif}
+body{display:flex;justify-content:center;align-items:flex-start;min-height:100vh}
+#stage{position:relative;width:min(1280px,100vw);aspect-ratio:1280/800;max-height:100vh;overflow:hidden;background:#12202e}
+.scene-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 32%;transition:opacity .7s ease}
+#scene-b{opacity:0}
+#vignette{position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(6,10,20,.42),transparent 30%,transparent 52%,rgba(5,12,22,.88) 78%)}
+#vignette.bite-flash{background:radial-gradient(ellipse at center,transparent 40%,rgba(180,20,10,.55) 100%)}
+#stage.shake{animation:shake .5s}
+@keyframes shake{0%,100%{transform:translate(0)}20%{transform:translate(-10px,4px) rotate(-.6deg)}45%{transform:translate(9px,-5px) rotate(.6deg)}70%{transform:translate(-6px,2px)}}
+#world{position:absolute;inset:0}
+#title-block{position:absolute;left:1.6%;top:2.2%;background:rgba(8,16,28,.93);border:3px solid #ffc440;border-radius:16px;padding:10px 22px 12px;box-shadow:0 8px 24px rgba(0,0,0,.55)}
+#title-block h1{font-size:clamp(22px,3.9vw,50px);color:#ffc440;letter-spacing:2px;line-height:1;white-space:nowrap}
+#title-block p{font-family:Arial,sans-serif;font-weight:bold;font-size:clamp(9px,1.25vw,16px);letter-spacing:1px;margin-top:6px;color:#fff4d6;white-space:nowrap}
+#score{position:absolute;right:1.6%;top:2.2%;background:rgba(8,16,28,.93);border:3px solid #ffc440;border-radius:999px;padding:12px 24px;font-family:Arial,sans-serif;font-weight:bold;font-size:clamp(12px,1.7vw,22px);white-space:nowrap;box-shadow:0 8px 24px rgba(0,0,0,.55)}
+#score span{color:#ffc440}
+#banner{position:absolute;left:50%;top:15.5%;transform:translateX(-50%);background:#8a5a08;border:3px solid #fff4d6;border-radius:999px;padding:9px 30px;font-family:Arial,sans-serif;font-weight:bold;font-size:clamp(12px,1.9vw,24px);letter-spacing:.5px;white-space:nowrap;box-shadow:0 8px 22px rgba(0,0,0,.6);transition:background .3s;z-index:5}
+#banner.tier1{background:#126e5a}#banner.tier3{background:#c42c28}
+#ious{position:absolute;right:2%;top:40%;display:flex;flex-direction:column;gap:8px;align-items:flex-end;z-index:4}
+.iou{background:#f7e7bd;color:#4a2c08;border:2px solid #a8742c;border-radius:9px;padding:6px 16px;font-family:Arial,sans-serif;font-weight:bold;font-size:clamp(12px,1.55vw,20px);transform:rotate(-1.5deg);box-shadow:0 5px 12px rgba(0,0,0,.55);white-space:nowrap}
+.iou.urgent{background:#ffd9d2;border-color:#c42c28;color:#7a1408;animation:pulse .65s infinite alternate}
+.iou.free{background:#cdeeda;border-color:#2c7a4c;color:#0d4426;transform:rotate(-1deg)}
+@keyframes pulse{from{transform:rotate(-1.5deg) scale(1)}to{transform:rotate(-1.5deg) scale(1.09)}}
+#fins{position:absolute;left:40%;bottom:38.5%;transform:translateX(-50%);display:flex;align-items:flex-end;gap:30px;z-index:3;filter:drop-shadow(0 8px 10px rgba(0,0,0,.7));pointer-events:none}
+.fin{transition:transform .65s cubic-bezier(.2,1.4,.4,1),opacity .4s;opacity:.28}
+.fin.on{opacity:1}
+#stamp{position:absolute;left:50%;top:34%;transform:translate(-50%,-50%) rotate(-7deg);z-index:8;background:rgba(150,18,10,.92);border:5px solid #ffd9d2;border-radius:14px;padding:14px 34px;font-family:Arial,sans-serif;font-weight:900;font-size:clamp(20px,3.4vw,44px);letter-spacing:1px;color:#fff;text-align:center;box-shadow:0 14px 34px rgba(0,0,0,.65);white-space:nowrap}
+#stamp small{display:block;font-size:clamp(11px,1.4vw,18px);font-weight:bold;letter-spacing:2px;margin-top:4px}
+#stamp.pop{animation:stampin .38s cubic-bezier(.2,1.6,.4,1)}
+@keyframes stampin{from{transform:translate(-50%,-50%) rotate(-7deg) scale(2.1);opacity:0}to{transform:translate(-50%,-50%) rotate(-7deg) scale(1);opacity:1}}
+#fx-layer{position:absolute;inset:0;pointer-events:none;z-index:7;overflow:hidden}
+.coin{position:absolute;font-family:Arial,sans-serif;font-weight:900;font-size:22px;color:#ffd76e;background:radial-gradient(circle,#ffe9a0,#d99a16);border:2px solid #8a5a08;border-radius:50%;width:30px;height:30px;line-height:27px;text-align:center;animation:coinfly .85s ease-out forwards;text-shadow:0 2px 6px #000}
+@keyframes coinfly{from{transform:translate(0,0) scale(.6);opacity:1}to{transform:translate(var(--dx),var(--dy)) scale(1.25) rotate(160deg);opacity:0}}
+.float-num{position:absolute;font-family:Arial,sans-serif;font-weight:900;font-size:34px;text-shadow:2px 2px 0 #000;animation:floatup 1.1s ease-out forwards}
+@keyframes floatup{from{transform:translateY(0);opacity:1}to{transform:translateY(-74px);opacity:0}}
+#panel{position:absolute;left:0;right:0;bottom:0;padding:0 2.2% 1.4%;z-index:4}
+#meter-row{display:flex;align-items:center;gap:14px;font-family:Arial,sans-serif;font-weight:bold}
+#debt-label{font-size:clamp(15px,2vw,26px);min-width:250px;text-shadow:2px 2px 0 #000;white-space:nowrap}
+.seg{height:22px;flex:1;border-radius:8px;background:rgba(40,58,78,.85);border:2px solid rgba(255,244,214,.35);display:flex;align-items:center;justify-content:center}
+.seg span{font-size:clamp(8px,1vw,13px);letter-spacing:1px;color:rgba(255,244,214,.75)}
+.seg.on1{background:#2e9e62}.seg.on2{background:#d99a16}.seg.on3{background:#d63a2c}
+.seg.on1 span,.seg.on2 span,.seg.on3 span{color:#fff}
+#debt-n{font-size:clamp(16px,2.1vw,27px);color:#ffc440;text-shadow:2px 2px 0 #000;white-space:nowrap}
+#log{background:rgba(5,12,22,.55);border-radius:10px;padding:5px 12px;font-family:Arial,sans-serif;font-size:clamp(12px,1.45vw,18.5px);line-height:1.35;min-height:2.7em;margin:8px 2px 4px;color:#ffe9b0;text-shadow:1px 1px 0 #000}
+#log b{color:#ffc440}
+#table{display:flex;gap:26px;justify-content:center;align-items:flex-start}
+#lead-wrap{text-align:center;font-family:Arial,sans-serif;font-weight:bold;font-size:14px;color:#bcd6ea;text-shadow:1px 1px 0 #000}
+#intent{margin-top:6px;background:rgba(8,16,28,.85);border:2px solid #7fa6c4;border-radius:999px;padding:3px 12px;font-size:13px;color:#cfe6f7;white-space:nowrap}
+#hand{display:flex;gap:14px;justify-content:center}
+.card{width:clamp(84px,10.2vw,132px);height:clamp(112px,13.6vw,176px);border-radius:16px;border:4px solid #ffe6aa;cursor:pointer;position:relative;color:#fff;transition:transform .15s,box-shadow .15s;padding:9px;text-align:left;font-family:Georgia,serif;box-shadow:0 8px 18px rgba(0,0,0,.55)}
+button.card:hover:not(:disabled){transform:translateY(-14px) rotate(-1deg);box-shadow:0 16px 28px rgba(0,0,0,.6)}
+.card:disabled{cursor:default;opacity:.92}
+.card.lead{cursor:default;width:clamp(78px,9.4vw,120px);height:clamp(104px,12.5vw,160px);margin-top:4px;border-color:#cfe6f7}
+.card .v{font-size:clamp(28px,3.9vw,50px);font-weight:bold;color:#ffe18c;text-shadow:2px 2px #000;line-height:1}
+.card .s{text-align:center;line-height:1}.card .s svg{width:clamp(38px,4.6vw,58px);height:clamp(38px,4.6vw,58px);fill:currentColor;filter:drop-shadow(2px 2px rgba(0,0,0,.6))}
+.card .fx{position:absolute;left:7px;right:7px;bottom:7px;background:rgba(0,0,0,.7);border-radius:9px;padding:6px 2px;font-family:Arial,sans-serif;font-weight:bold;font-size:clamp(10px,1.15vw,15px);text-align:center;line-height:1.25}
+.card .fx.win{color:#ffd76e}.card .fx.repay{color:#9df0b4}
+.card .key{position:absolute;top:7px;right:9px;font-family:Arial,sans-serif;font-size:12px;font-weight:bold;color:rgba(255,244,214,.75)}
+.card.played{animation:played .45s ease}
+@keyframes played{40%{transform:translateY(-34px) scale(1.07) rotate(2deg)}}
+#rules{text-align:center;font-family:Arial,sans-serif;font-size:clamp(10px,1.2vw,15.5px);color:#a9c2d8;margin-top:10px;text-shadow:1px 1px 0 #000}
+#end-plaque{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);z-index:9;background:rgba(8,16,28,.95);border:4px solid #ffc440;border-radius:20px;padding:26px 44px;text-align:center;box-shadow:0 18px 44px rgba(0,0,0,.7);max-width:88%}
+#end-title{font-size:clamp(24px,3.6vw,46px);color:#ffc440;letter-spacing:1px;line-height:1.15}
+#end-stats{font-family:Arial,sans-serif;font-size:clamp(13px,1.5vw,19px);color:#ffe9b0;margin:12px 0 18px;line-height:1.5}
+#again-btn{font-family:Arial,sans-serif;font-weight:bold;font-size:clamp(16px,1.8vw,23px);border-radius:16px;border:3px solid #fff4d6;padding:13px 34px;cursor:pointer;color:#fff;background:#c42c28}
+#again-btn:hover{background:#e03a30}
+#mute-btn{position:absolute;right:1.2%;bottom:4.6%;z-index:10;font-family:Arial,sans-serif;font-weight:bold;font-size:12px;letter-spacing:1px;border-radius:12px;border:2px solid rgba(255,244,214,.6);padding:7px 13px;cursor:pointer;background:rgba(20,36,54,.88);color:#fff}
+@media(max-width:760px){
+  #title-block{padding:7px 12px}#score{padding:8px 14px}
+  #banner{top:17%}
+  #ious{top:30%}
+  #debt-label{min-width:150px}
+  .seg span{display:none}
+  #table{gap:12px}#hand{gap:7px}
+  #fins{display:none}
+  #log{min-height:3.4em}
 }
-
-/* ---- left-column evidence: intent, squad meter, revenge log ---- */
-#intent { position: absolute; bottom: 322px; left: 16px; z-index: 30; font-size: 19px;
-  font-weight: 700; background: rgba(28,16,48,.85); border: 2px solid #c9973f;
-  border-radius: 999px; padding: 5px 16px; text-shadow: 0 1px 4px #000;
-  max-width: 430px; }
-#squad-meter { position: absolute; left: 16px; top: 228px; z-index: 7;
-  padding: 9px 18px; background: rgba(28,16,48,.88);
-  border: 2px solid #ffd76a; border-radius: 999px; font-size: 21px;
-  font-weight: 900; letter-spacing: 1px; color: #ffd76a;
-  box-shadow: 0 8px 20px rgba(0,0,0,.6); white-space: nowrap; }
-#revenge-log { position: absolute; left: 16px; top: 284px; z-index: 6;
-  font-size: 16px; font-style: italic; color: #f5e3b0; line-height: 1.45;
-  text-shadow: 0 2px 6px #000; pointer-events: none; max-width: 400px; }
-#hint { position: absolute; bottom: 14px; left: 16px; width: 268px; z-index: 6;
-  text-align: left; font-size: 15px; font-style: italic; color: #f5e3b0;
-  text-shadow: 0 2px 6px #000; pointer-events: none; }
-
-/* ---- banner, combo, flying comedy props ---- */
-#combo-badge { position: absolute; z-index: 45; padding: 10px 22px; border-radius: 14px;
-  background: linear-gradient(160deg, #a4231a, #6e130d); border: 3px solid #ffd76a;
-  font-size: 34px; font-weight: 900; letter-spacing: 1px; color: #fff3cf;
-  box-shadow: 0 12px 30px rgba(0,0,0,.65); opacity: 0; pointer-events: none;
-  transform: rotate(-7deg); white-space: nowrap; }
-#banner { position: absolute; top: 172px; left: 0; right: 0; z-index: 44; text-align: center;
-  font-size: 34px; font-weight: 900; letter-spacing: 2px; color: #fff3cf;
-  text-shadow: 0 3px 0 #7a3c08, 0 8px 26px rgba(0,0,0,.9); pointer-events: none; }
-.prop { position: absolute; z-index: 46; pointer-events: none;
-  filter: drop-shadow(0 8px 10px rgba(0,0,0,.65)); }
-.prop svg { width: 100%; height: auto; display: block; }
-#score-plaque { position: absolute; left: 50%; bottom: 168px; transform: translateX(-50%);
-  z-index: 9; padding: 12px 34px; border-radius: 14px; white-space: nowrap;
-  font-size: 38px; font-weight: 900; letter-spacing: 2px; color: #fff3cf;
-  background: linear-gradient(160deg, #4b2a7a, #2c174e); border: 3px solid #ffd76a;
-  box-shadow: inset 0 2px 6px rgba(255,230,160,.35), 0 12px 30px rgba(0,0,0,.7);
-  text-shadow: 0 2px 0 #6b3a06; }
-body[data-scene="win"] #score-plaque { background: linear-gradient(160deg, #14655e, #0a3d3a); }
-
-/* ---- brass buttons ---- */
-button { position: absolute; z-index: 10; font-family: inherit; cursor: pointer;
-  font-size: 27px; font-weight: 900; letter-spacing: 2px; color: #fff3cf;
-  padding: 14px 38px; border-radius: 14px; border: 3px solid #ffd76a;
-  background: linear-gradient(165deg, #14655e, #0a3d3a);
-  box-shadow: inset 0 2px 6px rgba(255,240,190,.4), 0 12px 28px rgba(0,0,0,.65); }
-button:hover { filter: brightness(1.18); }
-#start-btn { left: 50%; bottom: 212px; transform: translateX(-50%); }
-#again-btn { left: 50%; bottom: 72px; transform: translateX(-50%); }
-#mute-btn { top: 16px; right: 18px; font-size: 20px; padding: 8px 14px; }
-
-/* ---- scene visibility: baked plates carry win/lose, squad carries cover ---- */
-body[data-scene="cover"] #table-cards, body[data-scene="cover"] #owl-hand,
-body[data-scene="mid"] #owl-hand,
-body[data-scene="win"] #table-cards, body[data-scene="win"] #owl-hand,
-body[data-scene="lose"] #table-cards, body[data-scene="lose"] #owl-hand,
-body[data-scene="win"] #player-hand, body[data-scene="lose"] #player-hand,
-body[data-scene="win"] #hint, body[data-scene="lose"] #hint,
-body[data-scene="win"] .graveyard, body[data-scene="lose"] .graveyard,
-body[data-scene="win"] #squad-meter, body[data-scene="lose"] #squad-meter,
-body[data-scene="win"] #revenge-log, body[data-scene="lose"] #revenge-log,
-body[data-scene="win"] #intent, body[data-scene="lose"] #intent { display: none; }
-body[data-scene="win"] #game-title, body[data-scene="lose"] #game-title { font-size: 76px; }
-body[data-scene="lose"] #game-title { color: #b9c8e8; text-shadow: 0 3px 0 #2c3a5e, 0 6px 22px #000; }
-body[data-scene="win"] #backdrop { object-position: 50% 30%; }
-body[data-scene="lose"] #backdrop { object-position: 50% 34%; }

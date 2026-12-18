@@ -1,523 +1,271 @@
-// main.js — 3 DISCARDS RETURN state machine:
-// lead → respond → bury the loser → (squad of 3 rises and steals) →
-// loser leads the next trick, plotting. Winning scores +3, but the
-// card you beat buries itself in its owner's graveyard, grows rage
-// every trick, and returns with two friends to surround you. The
-// first decision is already the whole dilemma: Hoot leads STAR 6,
-// your graveyard sits at 2/3 — win with your 8, or lose your LEAF 1
-// on purpose and spring the squad?
-import { buildDeck, cardLabel } from "./deck.js";
-import { WIN_SCORE, TRICK_POINTS, SQUAD_SIZE, squadPower, stealFor,
-         bury, growRage, comedyTier, SHAKE_PX } from "./graveyard.js";
-import { chooseOwlCard, graveWarning, owlTaunt } from "./opponent-ai.js";
-import { cardElement, renderPlayerHand, renderOwlHand, renderDuel, clearDuel,
-         renderGraveyard, risenSquad, renderMeter, renderScore, renderIntent,
-         renderLog, showBanner, showCombo, hideCombo } from "./table-ui.js";
-import { sfx, unlockAudio, toggleMute } from "./juice.js";
+// LOAN SHARK DECK — UI, scene staging, synthesized audio.
+// The shark is the mechanism: baked scene swaps by fin tier
+// (FAR fins -> CIRCLING choice -> JAWS OPEN jaws -> bite flash),
+// SVG fins rise in the foreground, IOU chips count down in-frame.
+import {
+  SUITS, TIER_LABEL, createGame, preview, playCard, debtOf, finTier,
+} from './core.js';
 
 const $ = (id) => document.getElementById(id);
-const params = new URLSearchParams(location.search);
-const SHOT = params.get("shot"); // cover | mid | win | lose (screenshot scenes)
-
-const state = {
-  scene: "title", phase: "respond", busy: false, leader: "owl",
-  foxScore: 8, owlScore: 10, deck: [], foxHand: [], owlHand: [],
-  foxGrave: [], owlGrave: [], table: { fox: null, owl: null },
-  log: [], turn: 0,
+const SCENES = {
+  fins: 'assets/fins.webp',
+  choice: 'assets/choice.webp',
+  jaws: 'assets/jaws.webp',
+  bite: 'assets/bite.webp',
 };
-const graveOf = (who) => (who === "fox" ? state.foxGrave : state.owlGrave);
-const nameOf = (who) => (who === "fox" ? "Dengdeng" : "Hoot");
+for (const src of Object.values(SCENES)) { const im = new Image(); im.src = src; }
 
-// Mid-game opening: the trap is already set and Hoot just walked into it.
-function newGame(seed = 20261218, preset = true) {
-  state.deck = buildDeck(seed);
-  state.turn = 0; state.busy = false; state.table = { fox: null, owl: null };
-  if (preset) {
-    state.foxScore = 8; state.owlScore = 10; state.leader = "owl";
-    state.foxGrave = [{ card: { suit: "flame", value: 2 }, rage: 4 },
-                      { card: { suit: "moon", value: 3 }, rage: 3 }];
-    state.owlGrave = [{ card: { suit: "leaf", value: 4 }, rage: 2 }];
-    state.table.owl = { suit: "star", value: 6 };
-    state.foxHand = [{ suit: "star", value: 8 }, { suit: "flame", value: 7 },
-                     { suit: "moon", value: 5 }, { suit: "leaf", value: 2 },
-                     { suit: "leaf", value: 1 }];
-    state.owlHand = [{ suit: "moon", value: 7 }, { suit: "leaf", value: 6 },
-                     { suit: "star", value: 4 }, { suit: "flame", value: 3 },
-                     { suit: "moon", value: 2 }];
-    state.log = ["Hoot beat FLAME 2 — buried, and furious",
-                 "Hoot beat MOON 3 — the pit stirred…",
-                 "Hoot leads STAR 6. Your graveyard: 2/3"];
-    state.phase = "respond";
-  } else {
-    state.foxScore = 0; state.owlScore = 0; state.leader = "fox";
-    state.foxGrave = []; state.owlGrave = [];
-    state.foxHand = state.deck.splice(0, 5);
-    state.owlHand = state.deck.splice(0, 5);
-    state.log = ["Fresh graves. Nobody is angry yet."];
-    state.phase = "lead";
-  }
-  const used = [...state.foxHand, ...state.owlHand,
-    ...state.foxGrave.map((e) => e.card), ...state.owlGrave.map((e) => e.card),
-    state.table.fox, state.table.owl].filter(Boolean);
-  state.deck = state.deck.filter((c) =>
-    !used.some((u) => u.suit === c.suit && u.value === c.value));
-}
+let g = createGame();
+let busy = false;
+let muted = false;
+let ac = null;
+let sceneName = '';
+let sceneFront = $('scene-a');
 
-function setBackdrop(name) { $("backdrop").src = `assets/${name}.webp`; }
-function log(line) { state.log.push(line); renderLog(state.log); }
-
-function renderAll(focused = -1) {
-  renderPlayerHand(state.foxHand, (i) => playFromHand(i), focused);
-  renderOwlHand(state.owlHand.length);
-  renderGraveyard("fox", state.foxGrave);
-  renderGraveyard("owl", state.owlGrave);
-  renderScore(state.foxScore, state.owlScore);
-  renderMeter(state.foxGrave, state.owlGrave);
-  renderLog(state.log);
-  renderIntent(state.scene === "play"
-    ? graveWarning(state.owlGrave, state.foxGrave) : null);
-  if (state.table.fox || state.table.owl)
-    renderDuel(state.table.fox, state.table.owl, state.table.winner || null);
+// Screenshot staging (?shot=cover|choice|bitten|win|lose) mirrors the
+// cover frame: same staging, live UI, one frame proves the whole loop.
+const shot = new URLSearchParams(location.search).get('shot');
+const seedParam = new URLSearchParams(location.search).get('seed');
+if (seedParam != null && !shot) g = createGame(Number(seedParam) || 1);
+let shotBanner = null;
+let shotLog = null;
+let shotStamp = null;
+if (shot === 'cover') {
+  g.you = 14; g.hoot = 12;
+  g.ious = [{ amt: 5, due: 0 }, { amt: 4, due: 1 }];
+  g.hand = [{ s: 0, v: 8 }, { s: 1, v: 7 }, { s: 2, v: 5 }, { s: 3, v: 3 }, { s: 0, v: 2 }];
+  g.lead = { s: 3, v: 6 }; g.nextSuit = 0;
+  shotBanner = 'IOU DUE TODAY — PAY UP OR GET BITTEN';
+  shotLog = 'Debt <b>9</b>: jaws open, +1 interest every trick. Win big and borrow deeper, or lose small to repay 3 — the IOU 5 bites after this trick.';
+} else if (shot === 'choice') {
+  g.you = 8; g.hoot = 9;
+  g.ious = [{ amt: 4, due: 2 }];
+  g.hand = [{ s: 0, v: 8 }, { s: 2, v: 6 }, { s: 1, v: 5 }, { s: 3, v: 3 }, { s: 2, v: 1 }];
+  g.lead = { s: 2, v: 4 }; g.nextSuit = 1;
+  shotBanner = 'WIN BIG +5 — OR LOSE SMALL & REPAY 3?';
+  shotLog = 'You already owe the shark <b>4</b> (due in 2). Every card previews its loan: win small +2 due 5, win big +5 due 3, lose to repay 3.';
+} else if (shot === 'bitten') {
+  g.you = 8; g.hoot = 12; g.bites = 1; g.tricks = 5;
+  g.ious = [{ amt: 3, due: 2 }];
+  g.hand = [{ s: 2, v: 5 }, { s: 1, v: 4 }, { s: 0, v: 2 }, { s: 3, v: 6 }, { s: 2, v: 3 }];
+  g.lead = { s: 0, v: 7 }; g.nextSuit = 3;
+  shotBanner = 'MISS A PAYMENT. LOSE A CARD.';
+  shotLog = '<b>BITTEN!</b> IOU 5 expired: −7 points and your 8 STAR got eaten. Debt drops to 3 — the fin backs off. For now.';
+  shotStamp = 'BITTEN −7 POINTS<small>YOUR BEST CARD GOT EATEN</small>';
+} else if (shot === 'win') {
+  g.you = 21; g.hoot = 15; g.ious = [];
+  g.over = true; g.winner = 'you';
+  g.tricks = 9; g.borrowed = 18; g.repaid = 12; g.bites = 1;
+  g.hand = [{ s: 0, v: 8 }, { s: 1, v: 7 }, { s: 2, v: 5 }, { s: 3, v: 3 }, { s: 0, v: 2 }];
+  g.lead = { s: 3, v: 6 }; g.nextSuit = 0;
+  shotLog = 'Borrowed big, repaid on time, reached <b>21</b> debt-free. The shark swims off hungry.';
+} else if (shot === 'lose') {
+  g.you = 9; g.hoot = 21; g.ious = [{ amt: 6, due: 0 }];
+  g.over = true; g.winner = 'hoot';
+  g.tricks = 8; g.borrowed = 21; g.repaid = 6; g.bites = 2;
 }
 
-function drawUp() {
-  if (state.deck.length < 4)
-    state.deck = buildDeck(20261218 + state.turn * 7919).filter((c) =>
-      ![...state.foxHand, ...state.owlHand,
-        ...state.foxGrave.map((e) => e.card),
-        ...state.owlGrave.map((e) => e.card)]
-        .some((u) => u.suit === c.suit && u.value === c.value));
-  while (state.foxHand.length < 5 && state.deck.length)
-    state.foxHand.push(state.deck.pop());
-  while (state.owlHand.length < 5 && state.deck.length)
-    state.owlHand.push(state.deck.pop());
+function setScene(name) {
+  if (name === sceneName) return;
+  sceneName = name;
+  const back = sceneFront === $('scene-a') ? $('scene-b') : $('scene-a');
+  back.src = SCENES[name];
+  back.style.opacity = '1';
+  sceneFront.style.opacity = '0';
+  sceneFront = back;
+}
+function sceneForState() {
+  if (g.over) return g.winner === 'you' ? 'choice' : 'bite';
+  return ['', 'fins', 'choice', 'jaws'][finTier(debtOf(g))];
 }
 
-/* ---------- juice: dirt, flying props, shake, callouts ---------- */
-function burstDirt(count, x, y) {
-  for (let i = 0; i < count; i++) {
-    const el = document.createElement("div");
-    el.className = "dirt"; el.textContent = i % 4 === 0 ? "✦" : "●";
-    el.style.left = `${x}px`; el.style.top = `${y}px`;
-    $("world").appendChild(el);
-    const ang = (i / count) * Math.PI * 2, dist = 90 + (i % 5) * 42;
-    el.animate([
-      { transform: "translate(0,0) rotate(0deg)", opacity: 1 },
-      { transform: `translate(${Math.cos(ang) * dist}px, ${Math.sin(ang) * dist * 0.6 + 170}px)` +
-                   ` rotate(${260 + i * 40}deg)`, opacity: 0 },
-    ], { duration: 1150, easing: "cubic-bezier(.2,.7,.3,1)" }).onfinish = () => el.remove();
-  }
+function tone(f, t, d, type, vol) {
+  if (muted) return;
+  try {
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    if (ac.state === 'suspended') ac.resume();
+    const o = ac.createOscillator(); const gn = ac.createGain();
+    o.type = type || 'sine';
+    o.frequency.setValueAtTime(f, ac.currentTime + t);
+    gn.gain.setValueAtTime(vol || 0.12, ac.currentTime + t);
+    gn.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + t + d);
+    o.connect(gn).connect(ac.destination);
+    o.start(ac.currentTime + t); o.stop(ac.currentTime + t + d);
+  } catch { /* audio is garnish, never a blocker */ }
 }
-// The comedy props are real objects: a steal of 5+ sends Hoot's brass
-// glasses and bow tie flying, landing with a ding, then sheepishly
-// re-seating themselves. The discards did it.
-const PROP_SVG = {
-  glasses: '<svg viewBox="0 0 120 44"><circle cx="30" cy="24" r="17" fill="none" stroke="#e8b64c" stroke-width="5"/><circle cx="90" cy="24" r="17" fill="none" stroke="#e8b64c" stroke-width="5"/><path d="M47 20 Q60 10 73 20 M13 18 L2 8 M107 18 L118 8" stroke="#e8b64c" stroke-width="5" fill="none"/></svg>',
-  bowtie: '<svg viewBox="0 0 110 56"><polygon points="55,28 6,6 6,50" fill="#a4231a" stroke="#ffd76a" stroke-width="3"/><polygon points="55,28 104,6 104,50" fill="#a4231a" stroke="#ffd76a" stroke-width="3"/><circle cx="55" cy="28" r="10" fill="#6e130d" stroke="#ffd76a" stroke-width="3"/></svg>',
-};
-function launchProps() {
-  [["glasses", 118, -150, -190, 540], ["bowtie", 96, -110, 120, -720]]
-    .forEach(([kind, w, dx, dy, spin], i) => {
-      const el = document.createElement("div");
-      el.className = `prop ${kind}`; el.innerHTML = PROP_SVG[kind];
-      el.style.width = `${w}px`;
-      el.style.left = `${1035 - w / 2}px`; el.style.top = `${292 + i * 58}px`;
-      $("world").appendChild(el);
-      const out = el.animate([
-        { transform: "translate(0,0) rotate(0deg)" },
-        { transform: `translate(${dx * 0.55}px, ${dy}px) rotate(${spin * 0.55}deg)`, offset: 0.55 },
-        { transform: `translate(${dx}px, ${dy + 230}px) rotate(${spin}deg)` },
-      ], { duration: 780, delay: i * 90, easing: "cubic-bezier(.25,.6,.4,1)", fill: "forwards" });
-      out.onfinish = () => {
-        if (kind === "glasses") sfx.glassesDing();
-        el.animate([
-          { transform: `translate(${dx}px, ${dy + 230}px) rotate(${spin}deg)` },
-          { transform: "translate(0,0) rotate(0deg)" },
-        ], { duration: 420, delay: 650, easing: "ease-in-out", fill: "forwards" })
-          .onfinish = () => el.remove();
-      };
-    });
-}
-function freezeProps() {
-  [["glasses", 118, 952, 196, -38], ["bowtie", 96, 1136, 228, 64]]
-    .forEach(([kind, w, x, y, rot]) => {
-      const el = document.createElement("div");
-      el.className = `prop ${kind}`; el.innerHTML = PROP_SVG[kind];
-      el.style.width = `${w}px`; el.style.left = `${x}px`; el.style.top = `${y}px`;
-      el.style.transform = `rotate(${rot}deg)`;
-      $("world").appendChild(el);
-    });
-}
-function shake(tier) {
-  const amp = SHAKE_PX[tier], t0 = performance.now();
-  (function frame(now) {
-    const p = (now - t0) / 260;
-    if (p >= 1) { $("world").style.transform = ""; return; }
-    const a = amp * (1 - p);
-    $("world").style.transform =
-      `translate(${Math.sin(now * 0.9) * a}px, ${Math.cos(now * 1.1) * a * 0.7}px)`;
-    requestAnimationFrame(frame);
-  })(t0);
-}
-function callout(text, x, y, cls = "") {
-  const el = document.createElement("div");
-  el.className = `callout ${cls}`; el.textContent = text;
-  el.style.left = `${x}px`; el.style.top = `${y}px`;
-  $("squad-layer").appendChild(el);
-  return el;
+function sfx(kind) {
+  if (kind === 'borrow') { tone(1320, 0, 0.14, 'triangle'); tone(1760, 0.07, 0.18, 'triangle'); tone(196, 0.02, 0.3, 'sawtooth', 0.05); }
+  if (kind === 'repay') { tone(660, 0, 0.16, 'triangle'); tone(880, 0.09, 0.2, 'triangle'); }
+  if (kind === 'interest') tone(220, 0, 0.22, 'sawtooth', 0.06);
+  if (kind === 'bite') { tone(90, 0, 0.45, 'sawtooth', 0.22); tone(55, 0.05, 0.5, 'square', 0.16); tone(1400, 0.02, 0.1, 'square', 0.05); }
+  if (kind === 'win') [523, 659, 784, 1046].forEach((f, i) => tone(f, i * 0.11, 0.3, 'triangle', 0.14));
+  if (kind === 'lose') [392, 330, 262, 196].forEach((f, i) => tone(f, i * 0.14, 0.34, 'triangle', 0.13));
 }
 
-/* ---------- the revenge ---------- */
-// The squad climbs out of its pit and lunges at the victim's plaque:
-// three discards, limbs out, surrounding the player who beat them.
-function stageSquad(grave, spots) {
-  const layer = $("squad-layer"); layer.innerHTML = "";
-  const els = risenSquad(grave);
-  els.forEach((el, i) => {
-    const s = spots[i];
-    el.classList.add("risen-card");
-    el.style.left = `${s.x}px`; el.style.top = `${s.y}px`;
-    el.style.transform = `rotate(${s.rot}deg) scale(${s.scale})`;
-    el.style.zIndex = 40 + i;
+function finSVG(size, color) {
+  return `<svg width="${size}" height="${size * 0.82}" viewBox="0 0 100 82"><path d="M6 82 Q30 18 88 4 Q58 34 62 82 Z" fill="${color}" stroke="#0a1622" stroke-width="4"/><path d="M6 82 Q50 66 96 82" fill="none" stroke="#bfe6f2" stroke-width="5" stroke-linecap="round"/></svg>`;
+}
+const SUIT_SVG = [
+  '<svg viewBox="0 0 100 100"><path d="M50 4 L62 38 L98 38 L69 59 L80 94 L50 72 L20 94 L31 59 L2 38 L38 38 Z"/></svg>',
+  '<svg viewBox="0 0 100 100"><path d="M66 6 A44 44 0 1 0 66 94 A35 35 0 1 1 66 6 Z"/></svg>',
+  '<svg viewBox="0 0 100 100"><circle cx="50" cy="30" r="21"/><circle cx="29" cy="56" r="21"/><circle cx="71" cy="56" r="21"/><path d="M46 62 L54 62 L60 96 L40 96 Z"/></svg>',
+  '<svg viewBox="0 0 100 100"><path d="M50 2 C66 30 84 44 84 66 A34 30 0 1 1 16 66 C16 44 34 30 50 2 Z"/></svg>',
+];
+function cardHTML(c, fx, key) {
+  const s = SUITS[c.s];
+  return `<div class="v">${c.v}</div><div class="s" style="color:${s.fg}">${SUIT_SVG[c.s]}</div>` +
+    (key ? `<div class="key">${key}</div>` : '') +
+    (fx ? `<div class="fx ${fx.win ? 'win' : 'repay'}">${fx.text}</div>` : '');
+}
+function burst(xPct, yPct, text, color, n) {
+  const layer = $('fx-layer');
+  for (let i = 0; i < (n || 8); i++) {
+    const el = document.createElement('div');
+    el.className = 'coin'; el.textContent = '$';
+    el.style.left = `${xPct}%`; el.style.top = `${yPct}%`;
+    el.style.setProperty('--dx', `${(Math.random() - 0.5) * 260}px`);
+    el.style.setProperty('--dy', `${-60 - Math.random() * 150}px`);
     layer.appendChild(el);
+    setTimeout(() => el.remove(), 900);
+  }
+  if (text) {
+    const el = document.createElement('div');
+    el.className = 'float-num'; el.textContent = text;
+    el.style.left = `${xPct - 2}%`; el.style.top = `${yPct - 4}%`;
+    el.style.color = color || '#ffd76e';
+    layer.appendChild(el);
+    setTimeout(() => el.remove(), 1150);
+  }
+}
+function showStamp(html, ms) {
+  const st = $('stamp');
+  st.innerHTML = html; st.hidden = false;
+  st.classList.remove('pop'); void st.offsetWidth; st.classList.add('pop');
+  if (ms) setTimeout(() => { st.hidden = true; }, ms);
+}
+
+function render() {
+  const debt = debtOf(g);
+  const tier = finTier(debt);
+  $('you').textContent = g.you;
+  $('hoot').textContent = g.hoot;
+  $('debt-n').textContent = `IOU ${debt}`;
+  $('debt-label').textContent = `DEBT ${debt} · ${TIER_LABEL[tier]}${tier === 3 ? ' (+1/trick)' : ''}`;
+  for (let i = 1; i <= 3; i++) $('seg' + i).className = 'seg' + (i <= tier ? ' on' + tier : '');
+  const sizes = [52, 84, 128]; const cols = ['#5a7d94', '#3d6a8c', '#274b66'];
+  $('fins').innerHTML = sizes.map((sz, i) =>
+    `<div class="fin${i < tier ? ' on' : ''}" style="transform:translateY(${i < tier ? 0 : 30}px) scale(${i < tier ? 1 : 0.75})">${finSVG(sz, cols[i])}</div>`).join('');
+  $('ious').innerHTML = g.ious.length
+    ? g.ious.map((x) =>
+      `<div class="iou${x.due <= 1 ? ' urgent' : ''}">IOU ${x.amt} · due ${x.due}${x.due <= 0 ? ' ! BITES NEXT' : x.due === 1 ? ' !' : ''}</div>`).join('')
+    : '<div class="iou free">DEBT-FREE</div>';
+  const lead = document.createElement('div');
+  lead.className = 'card lead';
+  lead.style.background = SUITS[g.lead.s].bg;
+  lead.innerHTML = cardHTML(g.lead, null, null);
+  $('lead').replaceChildren(lead);
+  $('intent').textContent = g.over || g.nextSuit == null
+    ? 'NEXT LEAD: —'
+    : `NEXT LEAD: ${SUITS[g.nextSuit].n} ?`;
+  $('hand').innerHTML = '';
+  g.hand.forEach((c, i) => {
+    const b = document.createElement('button');
+    b.className = 'card';
+    b.style.background = SUITS[c.s].bg;
+    b.innerHTML = cardHTML(c, g.over ? null : preview(g, i), i + 1);
+    b.disabled = busy || g.over;
+    b.setAttribute('aria-label', `Play ${c.v} ${SUITS[c.s].n}`);
+    b.onclick = () => play(i);
+    $('hand').appendChild(b);
   });
-  return els;
+  const banner = $('banner');
+  banner.className = 'tier' + tier;
+  banner.style.visibility = g.over ? 'hidden' : 'visible';
+  if (shotBanner) banner.textContent = shotBanner;
+  else if (g.over) {
+    banner.textContent = g.winner === 'you'
+      ? `YOU ${g.you} — THE SHARK SWIMS OFF HUNGRY`
+      : `HOOT ${g.hoot} — THE SHARK COLLECTS`;
+  } else if (tier === 3) banner.textContent = `JAWS OPEN — DEBT ${debt}, INTEREST +1/TRICK. REPAY NOW.`;
+  else if (tier === 2) banner.textContent = `DEBT ${debt} — THE FIN IS CIRCLING. BORROW MORE, OR REPAY?`;
+  else banner.textContent = `DEBT ${debt} — FIN IS FAR. BORROW WHILE IT'S CHEAP.`;
+  if (g.over) {
+    $('end-title').textContent = g.winner === 'you'
+      ? '21 — PAID IN FULL'
+      : 'COLLECTED BY THE SHARK';
+    $('end-stats').innerHTML =
+      (g.winner === 'you'
+        ? `You reached 21 owing ${debt}. The shark swims off hungry.<br>`
+        : `Hoot reached 21. You end owing ${debt}.<br>`) +
+      `${g.tricks} tricks · borrowed ${g.borrowed} · repaid ${g.repaid} · bitten ${g.bites}×`;
+    $('end-plaque').hidden = false;
+  } else {
+    $('end-plaque').hidden = true;
+  }
+  setScene(sceneForState());
 }
 
-function revenge(who, done) {
-  const grave = graveOf(who);
-  const victim = who === "fox" ? "owl" : "fox";
-  const power = squadPower(grave);
-  const steal = Math.min(stealFor(power),
-    victim === "fox" ? state.foxScore : state.owlScore);
-  const tier = comedyTier(steal);
-  const pitX = who === "fox" ? 90 : 1030;
-  const spots = victim === "owl"
-    ? [{ x: 700, y: 200, rot: -12, scale: 0.98 },
-       { x: 838, y: 158, rot: 4, scale: 1.1 },
-       { x: 968, y: 212, rot: 15, scale: 0.98 }]
-    : [{ x: 190, y: 200, rot: -15, scale: 0.98 },
-       { x: 322, y: 158, rot: -4, scale: 1.1 },
-       { x: 452, y: 212, rot: 12, scale: 0.98 }];
-  sfx.rise();
-  burstDirt(16, pitX + 70, 520);
-  const els = stageSquad(grave, spots.map((s) => ({ ...s, x: pitX, y: 430, scale: 0.6 })));
-  showBanner(who === "fox" ? "THE DISCARDS RETURN!" : "HOOT'S DISCARDS RETURN!");
-  showCombo(`REVENGE SQUAD ×3 · POWER ${power}`, 360, 462);
-  els.forEach((el, i) => {
-    const s = spots[i];
-    el.animate([
-      { transform: `rotate(0deg) scale(0.6)`, left: `${pitX}px`, top: "430px" },
-      { transform: `rotate(${s.rot}deg) scale(${s.scale})`,
-        left: `${s.x}px`, top: `${s.y}px` },
-    ], { duration: 720, delay: i * 130, easing: "cubic-bezier(.3,.8,.3,1.15)",
-         fill: "forwards" });
-  });
-  setTimeout(() => {
-    if (who === "fox") { state.foxScore += steal; state.owlScore -= steal; }
-    else { state.owlScore += steal; state.foxScore -= steal; }
-    sfx.steal(steal); shake(tier);
-    if (victim === "owl") {
-      callout(`-${steal}`, 1110, 160, "bad");
-      callout(`+${steal}`, 90, 175, "good");
-      if (steal >= 5) { sfx.glassesWhistle(); launchProps(); }
-      else sfx.startle();
-      log(`Squad stole ${steal} from Hoot · "${owlTaunt(steal)}"`);
-    } else {
-      callout(`-${steal}`, 90, 175, "bad");
-      callout(`+${steal}`, 1110, 160, "good");
-      sfx.startle();
-      log(`Hoot's squad stole ${steal} from Dengdeng`);
+function play(i) {
+  if (busy || g.over) return;
+  busy = true;
+  shotBanner = null;
+  const ev = playCard(g, i);
+  const lines = [];
+  let bitten = false;
+  for (const e of ev) {
+    if (e.t === 'borrow') {
+      lines.push(`Borrowed <b>+${e.amt}</b> — IOU due in ${e.due} tricks. The fin slides closer…`);
+      sfx('borrow'); burst(46, 58, `+${e.amt}`, '#ffd76e', 9);
     }
-    showCombo(`REVENGE SQUAD ×3 · STEAL ${steal}`, 360, 462);
-    grave.length = 0;
-    renderScore(state.foxScore, state.owlScore);
-    renderGraveyard("fox", state.foxGrave);
-    renderGraveyard("owl", state.owlGrave);
-    renderMeter(state.foxGrave, state.owlGrave);
-    setTimeout(() => {
-      $("squad-layer").innerHTML = ""; hideCombo(); done();
-    }, 1500);
-  }, 1150);
-}
-
-/* ---------- tricks ---------- */
-function resolveTrick() {
-  const { fox, owl } = state.table;
-  const winner = fox.value > owl.value ? "fox"
-    : owl.value > fox.value ? "owl" : "tie";
-  state.table.winner = winner;
-  if (winner !== "tie") {
-    if (winner === "fox") state.foxScore += TRICK_POINTS;
-    else state.owlScore += TRICK_POINTS;
-    const loser = winner === "fox" ? "owl" : "fox";
-    log(`${nameOf(winner)} wins +${TRICK_POINTS} · ` +
-        `${cardLabel(state.table[loser])} is buried`);
-    showBanner(winner === "fox" ? "You win the trick +3!"
-      : "Hoot wins the trick +3!");
-  } else {
-    log(`Tie ${fox.value}–${owl.value} · BOTH cards buried`);
-    showBanner("TIE — both cards buried!");
-  }
-  sfx.slam(1); shake(1);
-  renderAll();
-  setTimeout(() => buryLosers(winner), 1150);
-}
-
-function buryLosers(winner) {
-  const fresh = { fox: 0, owl: 0 };
-  const buryOne = (who) => {
-    bury(graveOf(who), state.table[who]); fresh[who]++;
-    burstDirt(9, who === "fox" ? 160 : 1120, 520);
-  };
-  if (winner === "tie") { buryOne("fox"); buryOne("owl"); }
-  else buryOne(winner === "fox" ? "owl" : "fox");
-  sfx.bury();
-  state.table = { fox: null, owl: null };
-  clearDuel();
-  renderAll();
-  const queue = ["fox", "owl"].filter((w) => graveOf(w).length >= SQUAD_SIZE);
-  const afterSquads = () => {
-    growRage(state.foxGrave, fresh.fox);
-    growRage(state.owlGrave, fresh.owl);
-    state.turn++;
-    if (state.foxScore >= WIN_SCORE) return endGame(true);
-    if (state.owlScore >= WIN_SCORE) return endGame(false);
-    drawUp();
-    // the loser leads the next trick, plotting; a tie keeps the leader
-    if (winner !== "tie") state.leader = winner === "fox" ? "owl" : "fox";
-    state.busy = false;
-    if (state.leader === "owl") setTimeout(owlLead, 700);
-    else {
-      state.phase = "lead";
-      showBanner("Your lead — win it, or feed the graveyard?");
-      renderAll(0);
+    if (e.t === 'repay') {
+      lines.push(e.amt > 0
+        ? `You lose small on purpose: repaid <b>${e.amt}</b>. Hoot +3, fin backs off.`
+        : 'You lose with no debt to repay. Hoot +3 — that one just hurt.');
+      sfx('repay'); burst(46, 58, e.amt > 0 ? `−${e.amt} IOU` : '', '#9df0b4', 4);
     }
-  };
-  const runQueue = () => queue.length
-    ? revenge(queue.shift(), runQueue) : afterSquads();
-  setTimeout(runQueue, queue.length ? 650 : 350);
-}
-
-function owlLead() {
-  if (state.scene !== "play") return;
-  state.busy = true; renderAll();
-  const card = chooseOwlCard(state.owlHand, null,
-    state.owlGrave, state.foxGrave, state.owlScore);
-  state.owlHand.splice(state.owlHand.indexOf(card), 1);
-  state.table.owl = card; state.phase = "respond";
-  sfx.whoosh();
-  log(`Hoot leads ${cardLabel(card)}`);
-  showBanner(state.foxGrave.length === SQUAD_SIZE - 1
-    ? `Hoot leads ${cardLabel(card)} — lose small and spring the squad?`
-    : `Hoot leads ${cardLabel(card)} — beat it or bury yours?`);
-  state.busy = false;
-  renderAll(suggestedPlay(card));
-}
-
-// The telegraphed answer: at 2/3 the cheapest losing card (spring the
-// trap); otherwise the cheapest winner, else the cheapest dump.
-function suggestedPlay(lead) {
-  const hand = state.foxHand;
-  const byValue = hand.map((c, i) => [c.value, i]).sort((a, b) => a[0] - b[0]);
-  if (state.foxGrave.length === SQUAD_SIZE - 1) {
-    const loser = byValue.find(([v]) => v < lead.value);
-    if (loser) return loser[1];
+    if (e.t === 'interest') { lines.push('JAWS OPEN: <b>+1 interest</b> on your oldest IOU.'); sfx('interest'); }
+    if (e.t === 'bite') {
+      bitten = true;
+      lines.push(`<b>BITTEN!</b> IOU ${e.amt} expired: −${e.penalty} points${e.eaten ? ` and your ${e.eaten.v} ${SUITS[e.eaten.s].n} got eaten` : ''}.`);
+      sfx('bite');
+      showStamp(`BITTEN −${e.penalty} POINTS<small>${e.eaten ? `YOUR ${e.eaten.v} ${SUITS[e.eaten.s].n} GOT EATEN` : 'MISS A PAYMENT. LOSE A CARD.'}</small>`, 1600);
+    }
   }
-  const winner = byValue.find(([v]) => v > lead.value);
-  return winner ? winner[1] : byValue[0][1];
-}
-
-function playFromHand(i) {
-  if (state.busy || state.scene !== "play") return;
-  if (state.phase !== "lead" && state.phase !== "respond") return;
-  unlockAudio(); sfx.click();
-  const card = state.foxHand[i];
-  state.foxHand.splice(i, 1);
-  state.table.fox = card;
-  state.busy = true;
-  sfx.whoosh();
-  renderAll();
-  if (state.phase === "lead") {
-    log(`Dengdeng leads ${cardLabel(card)}`);
-    showBanner("Hoot is thinking…");
+  if (g.over) sfx(g.winner === 'you' ? 'win' : 'lose');
+  $('log').innerHTML = lines.join(' ');
+  render();
+  if (bitten) {
+    setScene('bite');
+    $('vignette').classList.add('bite-flash');
+    const stage = $('stage');
+    stage.classList.remove('shake'); void stage.offsetWidth; stage.classList.add('shake');
     setTimeout(() => {
-      const reply = chooseOwlCard(state.owlHand, card,
-        state.owlGrave, state.foxGrave, state.owlScore);
-      state.owlHand.splice(state.owlHand.indexOf(reply), 1);
-      state.table.owl = reply;
-      sfx.whoosh(); renderAll();
-      setTimeout(resolveTrick, 650);
-    }, 850);
-  } else {
-    setTimeout(resolveTrick, 650);
+      $('vignette').classList.remove('bite-flash');
+      sceneName = ''; render();
+    }, 1100);
   }
+  setTimeout(() => { busy = false; render(); }, bitten ? 1150 : 420);
 }
 
-/* ---------- scenes ---------- */
-function showTitle() {
-  state.scene = "title"; document.body.dataset.scene = "cover";
-  setBackdrop("cover");
-  $("game-title").textContent = "3 DISCARDS RETURN";
-  $("tagline").textContent =
-    "Every card you beat digs in, grows angry, and comes back with two friends.";
-  $("start-btn").hidden = SHOT === "cover";
-  $("again-btn").hidden = true;
-  $("score-plaque").hidden = true;
-  coverStaging();
-  renderAll(4); // LEAF 1 hovered: the trap card, already telegraphed
-  coverStaging(); // renderAll repaints graves; restage the squad on top
+function restart() {
+  g = createGame();
+  busy = false;
+  shotBanner = null;
+  $('stamp').hidden = true;
+  $('log').innerHTML = 'New game. You already owe the shark <b>4</b> (due in 3). Borrow smart, repay on time, never let an IOU expire.';
+  render();
 }
-
-// Cover freeze: the squad mid-lunge at Hoot — three discards with limbs
-// and rage pips climbing out of Dengdeng's empty pit toward the owl who
-// beat them, his own graveyard stirring at 1/3, both score plaques,
-// your hand, and the LEAF 1 trap card lit. One frame, every proof.
-function coverStaging() {
-  const squad = [{ card: { suit: "flame", value: 2 }, rage: 4 },
-                 { card: { suit: "moon", value: 3 }, rage: 3 },
-                 { card: { suit: "leaf", value: 1 }, rage: 1 }];
-  stageSquad(squad, [
-    { x: 478, y: 292, rot: -13, scale: 1.02 },
-    { x: 622, y: 238, rot: 3, scale: 1.16 },
-    { x: 772, y: 296, rot: 15, scale: 1.02 },
-  ]);
-  const tag = document.createElement("div");
-  tag.className = "weight-tag squad-tag";
-  tag.textContent = "REVENGE SQUAD ×3 · STEAL 4";
-  tag.style.left = "640px"; tag.style.top = "486px";
-  $("squad-layer").appendChild(tag);
-  // the pit they climbed out of: empty, dirt disturbed, label says so
-  document.querySelectorAll("#fox-grave .card")
-    .forEach((el) => { el.style.display = "none"; });
-  const label = document.querySelector("#fox-grave .grave-label");
-  if (label) label.textContent = "YOUR GRAVEYARD 0/3 — OUT!";
-  $("fox-grave").classList.remove("armed");
-  $("squad-meter").textContent = "32 cards · 3 discards rise · first to 21";
-  renderLog(["Hoot beat FLAME 2 — buried, and furious",
-             "Hoot beat MOON 3 — the pit stirred…",
-             "LEAF 1 fell… and the squad rose"]);
-  showBanner("");
-  hideCombo();
-}
-function startPlay() {
-  unlockAudio(); sfx.click();
-  state.scene = "play"; document.body.dataset.scene = "mid";
-  setBackdrop("table");
-  $("game-title").textContent = "3 DISCARDS RETURN";
-  $("tagline").textContent = "Win +3 — but every beaten card comes back angry.";
-  $("start-btn").hidden = true; $("again-btn").hidden = true;
-  $("score-plaque").hidden = true;
-  $("squad-layer").innerHTML = "";
-  if (state.table.owl && state.phase === "respond") {
-    showBanner("Hoot leads STAR 6 — win with your 8, or lose LEAF 1 and spring the squad?");
-    renderAll(4);
-  } else if (state.leader === "owl") {
-    renderAll(); setTimeout(owlLead, 600);
-  } else {
-    showBanner("Your lead — win it, or feed the graveyard?");
-    renderAll(0);
-  }
-}
-function endGame(won) {
-  state.scene = won ? "win" : "lose";
-  document.body.dataset.scene = state.scene;
-  setBackdrop(won ? "win" : "lose");
-  $("game-title").textContent = won ? "VICTORY!" : "DEFEATED";
-  $("tagline").textContent = won
-    ? `Dengdeng ${state.foxScore} — the discards rest happy tonight.`
-    : `Hoot ${state.owlScore} — "Buried is never buried, fox."`;
-  $("again-btn").hidden = false; $("start-btn").hidden = true;
-  const plaque = $("score-plaque");
-  plaque.hidden = false;
-  plaque.textContent = `DENGDENG ${state.foxScore} — ${state.owlScore} PROF. HOOT`;
-  state.table = { fox: null, owl: null };
-  clearDuel(); hideCombo(); showBanner("");
-  const squad = won
-    ? [{ card: { suit: "flame", value: 2 }, rage: 4 },
-       { card: { suit: "moon", value: 3 }, rage: 3 },
-       { card: { suit: "leaf", value: 1 }, rage: 1 }]
-    : [{ card: { suit: "star", value: 7 }, rage: 3 },
-       { card: { suit: "flame", value: 5 }, rage: 2 },
-       { card: { suit: "moon", value: 2 }, rage: 1 }];
-  renderAll();
-  stageSquad(squad, [
-    { x: 452, y: 332, rot: -10, scale: 0.92 },
-    { x: 581, y: 294, rot: 2, scale: 1.0 },
-    { x: 710, y: 332, rot: 11, scale: 0.92 },
-  ]);
-  const tag = document.createElement("div");
-  tag.className = "weight-tag squad-tag";
-  tag.textContent = won ? "THE DISCARDS REST HAPPY" : "HOOT'S DISCARDS COLLECT";
-  tag.style.left = "640px"; tag.style.top = "502px";
-  $("squad-layer").appendChild(tag);
-  if (won) { sfx.win(); setTimeout(() => sfx.chime(), 500); } else sfx.lose();
-}
-
-/* Screenshot scenes: deterministic poses of the real game. The mid
-   scene freezes the revenge impact — the squad around Hoot's plaque,
-   glasses leaving his face, the steal already written into the score. */
-function shotScene(name) {
-  newGame();
-  if (name === "cover") { showTitle(); return; }
-  if (name === "win") { state.foxScore = 21; state.owlScore = 14; endGame(true); return; }
-  if (name === "lose") { state.foxScore = 13; state.owlScore = 21; endGame(false); return; }
-  // mid: the trap just sprang. Hoot won the trick (+3 → 13), the third
-  // discard completed the squad, and the steal took 4 back (12–9).
-  state.scene = "play"; document.body.dataset.scene = "mid";
-  setBackdrop("table");
-  $("game-title").textContent = "3 DISCARDS RETURN";
-  $("tagline").textContent = "Lose the trick. Win the graveyard.";
-  $("start-btn").hidden = true;
-  state.foxScore = 12; state.owlScore = 9;
-  state.foxGrave = [];
-  state.owlGrave = [{ card: { suit: "leaf", value: 4 }, rage: 3 }];
-  state.table = { fox: null, owl: { suit: "star", value: 6 }, winner: "owl" };
-  state.foxHand = [{ suit: "star", value: 8 }, { suit: "flame", value: 7 },
-                   { suit: "moon", value: 5 }, { suit: "leaf", value: 2 },
-                   { suit: "star", value: 4 }];
-  state.log = ["Hoot beat MOON 3 — the pit stirred…",
-               "Hoot wins +3 · LEAF 1 is buried — 3/3!",
-               "Squad stole 4 from Hoot · \"They came BACK?!\""];
-  state.phase = "lead";
-  renderAll(0);
-  const squad = [{ card: { suit: "flame", value: 2 }, rage: 4 },
-                 { card: { suit: "moon", value: 3 }, rage: 3 },
-                 { card: { suit: "leaf", value: 1 }, rage: 1 }];
-  stageSquad(squad, [
-    { x: 700, y: 200, rot: -12, scale: 0.98 },
-    { x: 838, y: 158, rot: 4, scale: 1.1 },
-    { x: 968, y: 212, rot: 15, scale: 0.98 },
-  ]);
-  callout("-4", 1110, 160, "bad");
-  callout("+4", 90, 175, "good");
-  freezeProps();
-  burstDirt(9, 160, 520);
-  renderIntent(null); // callouts take the pill's corner in this freeze
-  const tag = document.createElement("div");
-  tag.className = "weight-tag squad-tag";
-  tag.textContent = "REVENGE SQUAD ×3 · STEAL 4";
-  tag.style.left = "855px"; tag.style.top = "442px";
-  $("squad-layer").appendChild(tag);
-  showBanner("THE DISCARDS RETURN!");
-}
-
-$("start-btn").addEventListener("click", startPlay);
-$("again-btn").addEventListener("click", () => {
-  newGame(Date.now() % 100000, false); startPlay();
-});
-$("mute-btn").addEventListener("click", (e) => {
-  unlockAudio(); e.target.textContent = toggleMute() ? "🔇" : "🔊";
-});
-addEventListener("keydown", (e) => {
-  if (e.key >= "1" && e.key <= "5") playFromHand(Number(e.key) - 1);
-  else if (e.key === "m" || e.key === "M") $("mute-btn").click();
-  else if (e.key === "Enter" && state.scene === "title") startPlay();
-  else if (e.key === "r" || e.key === "R") {
-    newGame(Date.now() % 100000, false); startPlay();
-  }
+$('again-btn').onclick = restart;
+$('mute-btn').onclick = () => {
+  muted = !muted;
+  $('mute-btn').textContent = muted ? 'SOUND OFF' : 'SOUND ON';
+};
+document.addEventListener('keydown', (e) => {
+  if (e.key >= '1' && e.key <= '5') play(Number(e.key) - 1);
+  else if (e.key === 'm' || e.key === 'M') $('mute-btn').click();
+  else if (e.key === 'r' || e.key === 'R' || (e.key === 'Enter' && g.over)) restart();
 });
 
-newGame();
-if (SHOT) shotScene(SHOT); else showTitle();
-window.__discards = { state, squadPower, stealFor };
+if (shotLog) $('log').innerHTML = shotLog;
+render();
+if (shotStamp) showStamp(shotStamp, 0);
